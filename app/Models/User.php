@@ -85,6 +85,16 @@ class User extends Authenticatable
         return $this->hasMany(RecurringExpense::class);
     }
 
+    public function loans(): HasMany
+    {
+        return $this->hasMany(Loan::class);
+    }
+
+    public function savingsGoals(): HasMany
+    {
+        return $this->hasMany(SavingsGoal::class);
+    }
+
     public function tags(): HasMany
     {
         return $this->hasMany(Tag::class);

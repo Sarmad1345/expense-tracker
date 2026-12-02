@@ -5,7 +5,7 @@ import NavUser from '@/components/NavUser.vue';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/vue3';
-import { CalendarCheck, CalendarDays, ChartPie, LayoutGrid, Receipt, Repeat, Tags, Wallet } from 'lucide-vue-next';
+import { CalendarCheck, CalendarDays, ChartPie, HandCoins, LayoutGrid, PiggyBank, Receipt, Repeat, Tags, Wallet } from 'lucide-vue-next';
 import AppLogo from './AppLogo.vue';
 
 const mainNavItems: NavItem[] = [
@@ -15,6 +15,8 @@ const mainNavItems: NavItem[] = [
     { title: 'Calendar', href: '/calendar', icon: CalendarDays },
     { title: 'Planner', href: '/planner', icon: CalendarCheck },
     { title: 'Recurring', href: '/recurring', icon: Repeat },
+    { title: 'Udhaar', href: '/loans', icon: HandCoins },
+    { title: 'Savings', href: '/savings', icon: PiggyBank },
     { title: 'Reports', href: '/reports', icon: ChartPie },
     { title: 'Categories', href: '/categories', icon: Tags },
 ];

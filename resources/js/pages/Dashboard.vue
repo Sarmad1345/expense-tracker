@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import QuickAdd from '@/components/dashboard/QuickAdd.vue';
 import ExpenseRow from '@/components/dashboard/ExpenseRow.vue';
 import TrendChart, { type TrendPoint } from '@/components/dashboard/TrendChart.vue';
 import ExpenseFormDialog from '@/components/finance/ExpenseFormDialog.vue';
@@ -27,6 +28,7 @@ const props = defineProps<{
     needs_budget: boolean;
     category_breakdown: CategorySpend[];
     trend: TrendPoint[];
+    quick_added: string | null;
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Dashboard', href: '/dashboard' }];
@@ -69,6 +71,8 @@ const budgetOverspent = computed(() => props.summary.spent > props.summary.total
                     Quick add expense
                 </Button>
             </div>
+
+            <QuickAdd :added="quick_added" />
 
             <!-- Over daily limit warning -->
             <div

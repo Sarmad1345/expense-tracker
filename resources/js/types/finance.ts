@@ -70,6 +70,42 @@ export interface RecurringExpense {
     category?: Category | null;
 }
 
+export type LoanType = 'given' | 'taken';
+
+export interface LoanPayment {
+    id: number;
+    amount: number;
+    date: string;
+}
+
+export interface Loan {
+    id: number;
+    type: LoanType;
+    person: string;
+    amount: number;
+    date: string;
+    due_date: string | null;
+    note: string | null;
+    remaining: number;
+    payments: LoanPayment[];
+}
+
+export interface SavingsEntry {
+    id: number;
+    amount: number;
+    date: string;
+}
+
+export interface SavingsGoal {
+    id: number;
+    name: string;
+    target_amount: number;
+    target_date: string | null;
+    saved: number;
+    monthly_needed: number | null;
+    entries: SavingsEntry[];
+}
+
 export interface MonthSummary {
     month: string; // "YYYY-MM"
     label: string; // "December 2026"

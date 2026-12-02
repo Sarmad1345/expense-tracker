@@ -64,6 +64,7 @@ class DashboardController extends Controller
                 ->exists(),
             'category_breakdown' => $categoryBreakdown,
             'trend' => $this->trend($user, $today),
+            'quick_added' => $request->session()->get('quick_added'),
         ]);
     }
 

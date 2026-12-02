@@ -6,9 +6,12 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\IncomeController;
+use App\Http\Controllers\LoanController;
 use App\Http\Controllers\PlannedItemController;
+use App\Http\Controllers\QuickExpenseController;
 use App\Http\Controllers\RecurringExpenseController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SavingsGoalController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -27,7 +30,20 @@ Route::middleware(['auth', 'verified', 'recurring'])->group(function () {
     Route::resource('incomes', IncomeController::class)->only(['store', 'update', 'destroy']);
     Route::resource('expenses', ExpenseController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::get('expenses-export', [ExpenseController::class, 'export'])->name('expenses.export');
+    Route::post('expenses-quick', [QuickExpenseController::class, 'store'])->name('expenses.quick');
     Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
+
+    Route::resource('loans', LoanController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::post('loans/{loan}/payments', [LoanController::class, 'pay'])->name('loans.pay');
+    Route::delete('loans/{loan}/payments/{payment}', [LoanController::class, 'destroyPayment'])
+        ->scopeBindings()->name('loans.payments.destroy');
+
+    Route::resource('savings', SavingsGoalController::class)
+        ->only(['index', 'store', 'update', 'destroy'])
+        ->parameters(['savings' => 'goal']);
+    Route::post('savings/{goal}/entries', [SavingsGoalController::class, 'addEntry'])->name('savings.entries.store');
+    Route::delete('savings/{goal}/entries/{entry}', [SavingsGoalController::class, 'destroyEntry'])
+        ->scopeBindings()->name('savings.entries.destroy');
 
     Route::get('planner', [PlannedItemController::class, 'index'])->name('planner.index');
     Route::resource('planned-items', PlannedItemController::class)

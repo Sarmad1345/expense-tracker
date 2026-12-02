@@ -196,6 +196,69 @@ it('deletes an expense', function () {
     expect(Expense::find($expense->id))->toBeNull();
 });
 
+it('stores an expense with tags and reuses existing tags', function () {
+    $this->actingAs($this->user)
+        ->post(route('expenses.store'), validExpense(['tags' => ['Urgent', 'groceries']]))
+        ->assertSessionHasNoErrors();
+
+    $expense = $this->user->expenses()->sole();
+    expect($expense->tags->pluck('name')->sort()->values()->all())->toBe(['Urgent', 'groceries']);
+    expect($this->user->tags()->count())->toBe(2);
+
+    $this->actingAs($this->user)
+        ->post(route('expenses.store'), validExpense(['tags' => ['Urgent']]))
+        ->assertSessionHasNoErrors();
+
+    expect($this->user->tags()->count())->toBe(2);
+});
+
+it('replaces tags on update', function () {
+    $expense = Expense::factory()->for($this->user)->create();
+    $expense->tags()->sync([
+        \App\Models\Tag::firstOrCreate(['user_id' => $this->user->id, 'name' => 'old-tag'])->id,
+    ]);
+
+    $this->actingAs($this->user)
+        ->put(route('expenses.update', $expense), validExpense(['tags' => ['new-tag']]))
+        ->assertSessionHasNoErrors();
+
+    expect($expense->fresh()->tags->pluck('name')->all())->toBe(['new-tag']);
+});
+
+it('filters by tag, date range and amount range', function () {
+    $tag = \App\Models\Tag::firstOrCreate(['user_id' => $this->user->id, 'name' => 'fuel']);
+
+    $a = Expense::factory()->for($this->user)->create(['amount' => 50, 'date' => '2026-11-05']);
+    $a->tags()->sync([$tag->id]);
+    Expense::factory()->for($this->user)->create(['amount' => 500, 'date' => '2026-11-10']);
+    Expense::factory()->for($this->user)->create(['amount' => 80, 'date' => '2026-11-20']);
+
+    $this->actingAs($this->user)
+        ->get(route('expenses.index', ['month' => '2026-11', 'tag_id' => $tag->id]))
+        ->assertInertia(fn (Assert $page) => $page->has('expenses', 1)->where('expenses.0.amount', 50));
+
+    $this->actingAs($this->user)
+        ->get(route('expenses.index', ['month' => '2026-11', 'from' => '2026-11-06', 'to' => '2026-11-15']))
+        ->assertInertia(fn (Assert $page) => $page->has('expenses', 1)->where('expenses.0.amount', 500));
+
+    $this->actingAs($this->user)
+        ->get(route('expenses.index', ['month' => '2026-11', 'min_amount' => 60, 'max_amount' => 100]))
+        ->assertInertia(fn (Assert $page) => $page->has('expenses', 1)->where('expenses.0.amount', 80));
+});
+
+it('exports expenses as csv respecting filters', function () {
+    Expense::factory()->for($this->user)->create(['amount' => 100, 'date' => '2026-11-03', 'note' => 'Keep', 'category_id' => $this->grocery->id]);
+    Expense::factory()->for($this->user)->create(['amount' => 200, 'date' => '2026-11-04', 'note' => 'Skip', 'category_id' => $this->food->id]);
+
+    $response = $this->actingAs($this->user)
+        ->get(route('expenses.export', ['month' => '2026-11', 'category_id' => $this->grocery->id]))
+        ->assertOk();
+
+    $response->assertHeader('content-type', 'text/csv; charset=UTF-8');
+    $content = $response->streamedContent();
+    expect($content)->toContain('Keep')->not->toContain('Skip');
+});
+
 it('forbids updating or deleting another user\'s expense', function () {
     $expense = Expense::factory()->create(['amount' => 10, 'note' => 'theirs']);
 

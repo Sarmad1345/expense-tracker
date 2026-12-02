@@ -26,6 +26,7 @@ Route::middleware(['auth', 'verified', 'recurring'])->group(function () {
 
     Route::resource('incomes', IncomeController::class)->only(['store', 'update', 'destroy']);
     Route::resource('expenses', ExpenseController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::get('expenses-export', [ExpenseController::class, 'export'])->name('expenses.export');
     Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
 
     Route::get('planner', [PlannedItemController::class, 'index'])->name('planner.index');

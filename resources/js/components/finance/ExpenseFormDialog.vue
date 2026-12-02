@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { todayString } from '@/lib/money';
 import { PAYMENT_METHODS, type Category, type Expense, type PaymentMethod } from '@/types/finance';
 import { useForm } from '@inertiajs/vue3';
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 const props = defineProps<{
     categories: Category[];
@@ -29,13 +29,17 @@ const form = useForm<{
     category_id: number | null;
     note: string;
     payment_method: PaymentMethod;
+    tags: string[];
 }>({
     amount: '',
     date: todayString(),
     category_id: null,
     note: '',
     payment_method: 'cash',
+    tags: [],
 });
+
+const tagsInput = ref('');
 
 function fill() {
     form.clearErrors();
@@ -45,12 +49,14 @@ function fill() {
         form.category_id = props.expense.category_id;
         form.note = props.expense.note ?? '';
         form.payment_method = props.expense.payment_method;
+        tagsInput.value = (props.expense.tags ?? []).map((t) => t.name).join(', ');
     } else {
         form.amount = '';
         form.date = props.defaultDate ?? todayString();
         form.category_id = null;
         form.note = '';
         form.payment_method = 'cash';
+        tagsInput.value = '';
     }
 }
 
@@ -63,6 +69,12 @@ watch(
 );
 
 function submit() {
+    form.tags = tagsInput.value
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .slice(0, 10);
+
     const options = {
         preserveScroll: true,
         onSuccess: () => {
@@ -144,6 +156,13 @@ const selectClass =
                     <Label for="expense-note">Note</Label>
                     <Input id="expense-note" v-model="form.note" maxlength="255" placeholder="e.g. Milk and bread" />
                     <InputError :message="form.errors.note" />
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="expense-tags">Tags</Label>
+                    <Input id="expense-tags" v-model="tagsInput" placeholder="e.g. groceries, urgent" />
+                    <p class="text-xs text-muted-foreground">Comma-separated, up to 10.</p>
+                    <InputError :message="form.errors.tags" />
                 </div>
 
                 <DialogFooter class="gap-2">

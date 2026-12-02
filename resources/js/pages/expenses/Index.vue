@@ -6,15 +6,27 @@ import { Input } from '@/components/ui/input';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, formatMoney, todayString } from '@/lib/money';
 import { type BreadcrumbItem } from '@/types';
-import { PAYMENT_METHODS, type Category, type Expense, type MonthSummary } from '@/types/finance';
+import { PAYMENT_METHODS, type Category, type Expense, type MonthSummary, type Tag } from '@/types/finance';
 import { Head, router } from '@inertiajs/vue3';
-import { Pencil, Plus, Repeat, Search, Trash2, X } from 'lucide-vue-next';
+import { Download, Pencil, Plus, Repeat, Search, Trash2, X } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
+
+interface Filters {
+    category_id: string | null;
+    search: string | null;
+    tag_id: string | null;
+    min_amount: string | null;
+    max_amount: string | null;
+    from: string | null;
+    to: string | null;
+    payment_method: string | null;
+}
 
 const props = defineProps<{
     expenses: Expense[];
     categories: Category[];
-    filters: { category_id: string | null; search: string | null };
+    tags: Tag[];
+    filters: Filters;
     month: string;
     summary: MonthSummary;
     total: number;
@@ -23,20 +35,42 @@ const props = defineProps<{
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Expenses', href: '/expenses' }];
 
 const categoryFilter = ref<string>(props.filters.category_id ?? '');
+const tagFilter = ref<string>(props.filters.tag_id ?? '');
 const search = ref<string>(props.filters.search ?? '');
+const minAmount = ref<string>(props.filters.min_amount ?? '');
+const maxAmount = ref<string>(props.filters.max_amount ?? '');
+const fromDate = ref<string>(props.filters.from ?? '');
+const toDate = ref<string>(props.filters.to ?? '');
+const paymentMethodFilter = ref<string>(props.filters.payment_method ?? '');
 
-const hasFilters = computed(() => !!props.filters.category_id || !!props.filters.search);
+const hasFilters = computed(
+    () =>
+        !!props.filters.category_id ||
+        !!props.filters.search ||
+        !!props.filters.tag_id ||
+        !!props.filters.min_amount ||
+        !!props.filters.max_amount ||
+        !!props.filters.from ||
+        !!props.filters.to ||
+        !!props.filters.payment_method,
+);
+
+function currentParams() {
+    return {
+        month: props.month,
+        ...(categoryFilter.value ? { category_id: categoryFilter.value } : {}),
+        ...(tagFilter.value ? { tag_id: tagFilter.value } : {}),
+        ...(search.value.trim() ? { search: search.value.trim() } : {}),
+        ...(minAmount.value ? { min_amount: minAmount.value } : {}),
+        ...(maxAmount.value ? { max_amount: maxAmount.value } : {}),
+        ...(fromDate.value ? { from: fromDate.value } : {}),
+        ...(toDate.value ? { to: toDate.value } : {}),
+        ...(paymentMethodFilter.value ? { payment_method: paymentMethodFilter.value } : {}),
+    };
+}
 
 function applyFilters() {
-    router.get(
-        route('expenses.index'),
-        {
-            month: props.month,
-            ...(categoryFilter.value ? { category_id: categoryFilter.value } : {}),
-            ...(search.value.trim() ? { search: search.value.trim() } : {}),
-        },
-        { preserveState: true, preserveScroll: true, replace: true },
-    );
+    router.get(route('expenses.index'), currentParams(), { preserveState: true, preserveScroll: true, replace: true });
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -44,11 +78,26 @@ watch(search, () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(applyFilters, 350);
 });
-watch(categoryFilter, applyFilters);
+let amountTimer: ReturnType<typeof setTimeout> | undefined;
+watch([minAmount, maxAmount], () => {
+    clearTimeout(amountTimer);
+    amountTimer = setTimeout(applyFilters, 350);
+});
+watch([categoryFilter, tagFilter, fromDate, toDate, paymentMethodFilter], applyFilters);
 
 function clearFilters() {
     categoryFilter.value = '';
+    tagFilter.value = '';
     search.value = '';
+    minAmount.value = '';
+    maxAmount.value = '';
+    fromDate.value = '';
+    toDate.value = '';
+    paymentMethodFilter.value = '';
+}
+
+function exportCsv() {
+    window.location.href = route('expenses.export', currentParams());
 }
 
 const groups = computed(() => {
@@ -101,7 +150,10 @@ const selectClass =
         <div class="flex flex-1 flex-col gap-4 p-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <MonthSwitcher :month="month" route-name="expenses.index" :params="{ category_id: filters.category_id, search: filters.search }" />
-                <Button @click="openCreate"><Plus /> Add expense</Button>
+                <div class="flex gap-2">
+                    <Button variant="outline" @click="exportCsv"><Download /> Export CSV</Button>
+                    <Button @click="openCreate"><Plus /> Add expense</Button>
+                </div>
             </div>
 
             <!-- Summary strip -->
@@ -130,17 +182,34 @@ const selectClass =
             </div>
 
             <!-- Filters -->
-            <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <select v-model="categoryFilter" :class="selectClass" class="sm:w-52" aria-label="Filter by category">
-                    <option value="">All categories</option>
-                    <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
-                    <option value="none">Uncategorized</option>
-                </select>
-                <div class="relative flex-1">
-                    <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input v-model="search" placeholder="Search notes..." class="pl-9" />
+            <div class="flex flex-col gap-2">
+                <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <select v-model="categoryFilter" :class="selectClass" class="sm:w-48" aria-label="Filter by category">
+                        <option value="">All categories</option>
+                        <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
+                        <option value="none">Uncategorized</option>
+                    </select>
+                    <select v-model="tagFilter" :class="selectClass" class="sm:w-40" aria-label="Filter by tag">
+                        <option value="">All tags</option>
+                        <option v-for="t in tags" :key="t.id" :value="String(t.id)">{{ t.name }}</option>
+                    </select>
+                    <select v-model="paymentMethodFilter" :class="selectClass" class="sm:w-40" aria-label="Filter by payment method">
+                        <option value="">All payment methods</option>
+                        <option v-for="m in PAYMENT_METHODS" :key="m.value" :value="m.value">{{ m.label }}</option>
+                    </select>
+                    <div class="relative flex-1">
+                        <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input v-model="search" placeholder="Search notes..." class="pl-9" />
+                    </div>
+                    <Button v-if="hasFilters" variant="ghost" size="sm" @click="clearFilters"><X /> Clear</Button>
                 </div>
-                <Button v-if="hasFilters" variant="ghost" size="sm" @click="clearFilters"><X /> Clear</Button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <Input v-model="fromDate" type="date" class="w-auto" aria-label="From date" />
+                    <span class="text-sm text-muted-foreground">to</span>
+                    <Input v-model="toDate" type="date" class="w-auto" aria-label="To date" />
+                    <Input v-model="minAmount" type="number" inputmode="decimal" placeholder="Min amount" class="w-32" aria-label="Minimum amount" />
+                    <Input v-model="maxAmount" type="number" inputmode="decimal" placeholder="Max amount" class="w-32" aria-label="Maximum amount" />
+                </div>
             </div>
 
             <!-- List -->
@@ -178,6 +247,15 @@ const selectClass =
                                     <span v-if="e.recurring_expense_id" class="inline-flex items-center gap-0.5"
                                         ><Repeat class="size-3" /> Recurring</span
                                     >
+                                </div>
+                                <div v-if="e.tags?.length" class="mt-1 flex flex-wrap gap-1">
+                                    <span
+                                        v-for="t in e.tags"
+                                        :key="t.id"
+                                        class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
+                                    >
+                                        {{ t.name }}
+                                    </span>
                                 </div>
                             </div>
                             <div class="text-sm font-semibold tabular-nums">{{ formatMoney(e.amount) }}</div>

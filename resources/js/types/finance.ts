@@ -20,6 +20,11 @@ export interface Category {
     monthly_limit: number | null;
 }
 
+export interface Tag {
+    id: number;
+    name: string;
+}
+
 export interface Income {
     id: number;
     amount: number;
@@ -37,6 +42,7 @@ export interface Expense {
     note: string | null;
     payment_method: PaymentMethod;
     category?: Category | null;
+    tags?: Tag[];
 }
 
 export interface PlannedItem {

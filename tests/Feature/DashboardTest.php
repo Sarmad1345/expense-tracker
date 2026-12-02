@@ -85,6 +85,26 @@ test('upcoming_planned lists the next five pending items from today', function (
             ->where('upcoming_planned.0.status', PlannedItem::STATUS_PENDING));
 });
 
+test('trend returns the last 7 days including days with no spending', function () {
+    Carbon::setTestNow('2026-12-10 09:00:00');
+    $user = User::factory()->create();
+    Expense::factory()->for($user)->create(['amount' => 100, 'date' => '2026-12-10']);
+    Expense::factory()->for($user)->create(['amount' => 50, 'date' => '2026-12-10']);
+    Expense::factory()->for($user)->create(['amount' => 200, 'date' => '2026-12-04']);
+    Expense::factory()->for($user)->create(['amount' => 999, 'date' => '2026-12-03']); // outside the 7-day window
+
+    $this->actingAs($user)
+        ->get('/dashboard')
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('trend', 7)
+            ->where('trend.0.date', '2026-12-04')
+            ->where('trend.0.spent', 200)
+            ->where('trend.1.date', '2026-12-05')
+            ->where('trend.1.spent', 0)
+            ->where('trend.6.date', '2026-12-10')
+            ->where('trend.6.spent', 150));
+});
+
 test('category_breakdown groups this month by category', function () {
     Carbon::setTestNow('2026-12-10 09:00:00');
     $user = User::factory()->create();

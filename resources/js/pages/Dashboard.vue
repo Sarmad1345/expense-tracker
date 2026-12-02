@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import ExpenseRow from '@/components/dashboard/ExpenseRow.vue';
+import TrendChart, { type TrendPoint } from '@/components/dashboard/TrendChart.vue';
 import ExpenseFormDialog from '@/components/finance/ExpenseFormDialog.vue';
+import CategoryPieChart from '@/components/reports/CategoryPieChart.vue';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, formatMoney } from '@/lib/money';
@@ -24,6 +26,7 @@ const props = defineProps<{
     upcoming_planned: PlannedItem[];
     needs_budget: boolean;
     category_breakdown: CategorySpend[];
+    trend: TrendPoint[];
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Dashboard', href: '/dashboard' }];
@@ -44,7 +47,11 @@ const overBy = computed(() => (dailyLimit.value === null ? 0 : todaySpent.value 
 
 const todayTotal = computed(() => props.today_expenses.reduce((sum, e) => sum + Number(e.amount), 0));
 
-const maxCategorySpent = computed(() => Math.max(1, ...props.category_breakdown.map((c) => c.spent)));
+const budgetPercent = computed(() => {
+    if (props.summary.total_available <= 0) return props.summary.spent > 0 ? 100 : 0;
+    return Math.min(100, (props.summary.spent / props.summary.total_available) * 100);
+});
+const budgetOverspent = computed(() => props.summary.spent > props.summary.total_available);
 </script>
 
 <template>
@@ -128,6 +135,27 @@ const maxCategorySpent = computed(() => Math.max(1, ...props.category_breakdown.
                 </div>
             </div>
 
+            <!-- Monthly budget progress -->
+            <div class="rounded-xl border border-sidebar-border/70 bg-card p-4 dark:border-sidebar-border">
+                <div class="flex flex-wrap items-baseline justify-between gap-2">
+                    <p class="text-sm font-medium">Monthly budget used</p>
+                    <p class="text-sm tabular-nums">
+                        <span class="font-semibold" :class="budgetOverspent ? 'text-red-600 dark:text-red-400' : ''">
+                            {{ formatMoney(summary.spent) }}
+                        </span>
+                        <span class="text-muted-foreground"> / {{ formatMoney(summary.total_available) }}</span>
+                    </p>
+                </div>
+                <div class="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                        class="h-full rounded-full transition-all"
+                        :class="budgetOverspent ? 'bg-red-500' : budgetPercent > 80 ? 'bg-amber-500' : 'bg-green-500'"
+                        :style="{ width: `${budgetPercent}%` }"
+                    />
+                </div>
+                <p class="mt-2 text-xs text-muted-foreground">{{ Math.round(budgetPercent) }}% of this month's available budget used</p>
+            </div>
+
             <!-- Today vs daily limit -->
             <div class="rounded-xl border border-sidebar-border/70 bg-card p-4 dark:border-sidebar-border">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
@@ -199,26 +227,21 @@ const maxCategorySpent = computed(() => Math.max(1, ...props.category_breakdown.
                     <p v-else class="mt-4 text-sm text-muted-foreground">No upcoming planned items.</p>
                 </section>
 
+                <!-- Last 7 days trend -->
+                <section class="rounded-xl border border-sidebar-border/70 bg-card p-4 dark:border-sidebar-border">
+                    <h2 class="font-medium">Last 7 days</h2>
+                    <TrendChart :days="trend" class="mt-2" />
+                </section>
+
                 <!-- Top categories -->
                 <section class="rounded-xl border border-sidebar-border/70 bg-card p-4 dark:border-sidebar-border">
                     <h2 class="font-medium">Top categories this month</h2>
-                    <ul v-if="category_breakdown.length" class="mt-3 space-y-3">
-                        <li v-for="cat in category_breakdown" :key="cat.name">
-                            <div class="flex items-center justify-between text-sm">
-                                <span class="flex items-center gap-2">
-                                    <span class="h-2.5 w-2.5 rounded-full" :style="{ backgroundColor: cat.color }" />
-                                    {{ cat.name }}
-                                </span>
-                                <span class="tabular-nums">{{ formatMoney(cat.spent) }}</span>
-                            </div>
-                            <div class="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted">
-                                <div
-                                    class="h-full rounded-full"
-                                    :style="{ width: `${(cat.spent / maxCategorySpent) * 100}%`, backgroundColor: cat.color }"
-                                />
-                            </div>
-                        </li>
-                    </ul>
+                    <CategoryPieChart
+                        v-if="category_breakdown.length"
+                        class="mt-3"
+                        :items="category_breakdown"
+                        :total="category_breakdown.reduce((sum, c) => sum + c.spent, 0)"
+                    />
                     <p v-else class="mt-4 text-sm text-muted-foreground">No spending this month yet.</p>
                 </section>
             </div>

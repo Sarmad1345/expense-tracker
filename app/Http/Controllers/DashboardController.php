@@ -63,6 +63,31 @@ class DashboardController extends Controller
                 ->where('month', $month->month)
                 ->exists(),
             'category_breakdown' => $categoryBreakdown,
+            'trend' => $this->trend($user, $today),
         ]);
+    }
+
+    /** @return array<int, array{date: string, spent: float}> */
+    private function trend($user, Carbon $today): array
+    {
+        $start = $today->copy()->subDays(6)->toDateString();
+        $end = $today->toDateString();
+
+        $spentByDate = $user->expenses()
+            ->whereBetween('date', [$start, $end])
+            ->groupBy('date')
+            ->get([DB::raw('date'), DB::raw('SUM(amount) as spent')])
+            ->keyBy(fn ($row) => Carbon::parse($row->date)->toDateString());
+
+        $days = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $date = $today->copy()->subDays($i)->toDateString();
+            $days[] = [
+                'date' => $date,
+                'spent' => (float) ($spentByDate->get($date)->spent ?? 0),
+            ];
+        }
+
+        return $days;
     }
 }

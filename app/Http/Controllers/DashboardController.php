@@ -1,0 +1,68 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\PlannedItem;
+use App\Services\MonthSummary;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class DashboardController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $user = $request->user();
+        $today = Carbon::today();
+        $month = $today->copy()->startOfMonth();
+        $range = [$month->toDateString(), $month->copy()->endOfMonth()->toDateString()];
+
+        $categoryBreakdown = $user->expenses()
+            ->leftJoin('categories', 'categories.id', '=', 'expenses.category_id')
+            ->whereBetween('expenses.date', $range)
+            ->groupBy('expenses.category_id', 'categories.name', 'categories.color')
+            ->orderByDesc('spent')
+            ->limit(5)
+            ->get([
+                DB::raw("COALESCE(categories.name, 'Uncategorized') as name"),
+                DB::raw("COALESCE(categories.color, '#64748b') as color"),
+                DB::raw('SUM(expenses.amount) as spent'),
+            ])
+            ->map(fn ($row) => [
+                'name' => $row->name,
+                'color' => $row->color,
+                'spent' => (float) $row->spent,
+            ])
+            ->values();
+
+        return Inertia::render('Dashboard', [
+            'summary' => MonthSummary::for($user, $month, $today),
+            'categories' => $user->categories()->orderBy('name')->get(),
+            'recent_expenses' => $user->expenses()
+                ->with('category')
+                ->orderByDesc('date')
+                ->orderByDesc('id')
+                ->limit(8)
+                ->get(),
+            'today_expenses' => $user->expenses()
+                ->with('category')
+                ->whereDate('date', $today->toDateString())
+                ->orderByDesc('id')
+                ->get(),
+            'upcoming_planned' => $user->plannedItems()
+                ->with('category')
+                ->where('status', PlannedItem::STATUS_PENDING)
+                ->whereDate('due_date', '>=', $today->toDateString())
+                ->orderBy('due_date')
+                ->limit(5)
+                ->get(),
+            'needs_budget' => ! $user->budgets()
+                ->where('year', $month->year)
+                ->where('month', $month->month)
+                ->exists(),
+            'category_breakdown' => $categoryBreakdown,
+        ]);
+    }
+}

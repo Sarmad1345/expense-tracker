@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "expense-tracker",
+      "runtimeExecutable": "wsl",
+      "runtimeArgs": ["-d", "Ubuntu", "-e", "bash", "-lc", "cd ~/projects/expense-tracker && php artisan serve --host=0.0.0.0 --port=8000"],
+      "port": 8000
+    }
+  ]
+}

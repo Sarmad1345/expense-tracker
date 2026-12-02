@@ -1,0 +1,46 @@
+<?php
+
+use App\Http\Controllers\BudgetController;
+use App\Http\Controllers\CalendarController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExpenseController;
+use App\Http\Controllers\IncomeController;
+use App\Http\Controllers\PlannedItemController;
+use App\Http\Controllers\RecurringExpenseController;
+use App\Http\Controllers\ReportController;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
+Route::get('/', function () {
+    return Inertia::render('Welcome');
+})->name('home');
+
+// All list pages accept ?month=YYYY-MM (see App\Services\MonthSummary::parseMonth).
+Route::middleware(['auth', 'verified', 'recurring'])->group(function () {
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('calendar', [CalendarController::class, 'index'])->name('calendar');
+
+    Route::get('budget', [BudgetController::class, 'index'])->name('budget.index');
+    Route::put('budget', [BudgetController::class, 'update'])->name('budget.update');
+
+    Route::resource('incomes', IncomeController::class)->only(['store', 'update', 'destroy']);
+    Route::resource('expenses', ExpenseController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
+
+    Route::get('planner', [PlannedItemController::class, 'index'])->name('planner.index');
+    Route::resource('planned-items', PlannedItemController::class)
+        ->only(['store', 'update', 'destroy'])
+        ->parameters(['planned-items' => 'plannedItem']);
+    Route::post('planned-items/{plannedItem}/complete', [PlannedItemController::class, 'complete'])
+        ->name('planned-items.complete');
+
+    Route::resource('recurring', RecurringExpenseController::class)
+        ->only(['index', 'store', 'update', 'destroy'])
+        ->parameters(['recurring' => 'recurringExpense']);
+
+    Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+});
+
+require __DIR__.'/settings.php';
+require __DIR__.'/auth.php';

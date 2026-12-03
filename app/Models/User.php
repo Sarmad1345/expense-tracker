@@ -22,6 +22,13 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'email_reminders_enabled',
+        'push_reminders_enabled',
+        'reminder_budget_alerts',
+        'reminder_udhaar_due',
+        'reminder_planned_due',
+        'reminder_recurring_due',
+        'last_reminded_on',
     ];
 
     /**
@@ -44,6 +51,13 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'email_reminders_enabled' => 'boolean',
+            'push_reminders_enabled' => 'boolean',
+            'reminder_budget_alerts' => 'boolean',
+            'reminder_udhaar_due' => 'boolean',
+            'reminder_planned_due' => 'boolean',
+            'reminder_recurring_due' => 'boolean',
+            'last_reminded_on' => 'date',
         ];
     }
 

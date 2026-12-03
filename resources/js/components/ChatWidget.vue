@@ -2,12 +2,16 @@
 import { ref } from 'vue';
 
 interface Proposal {
+    kind?: 'expense' | 'udhaar';
     amount: number;
     date: string;
-    category_id: number | null;
-    category: string | null;
+    category_id?: number | null;
+    category?: string | null;
     note: string | null;
-    payment_method: string;
+    payment_method?: string;
+    type?: 'given' | 'taken';
+    person?: string;
+    due_date?: string | null;
 }
 
 interface Message {
@@ -152,27 +156,43 @@ async function send() {
     }
 }
 
-function confirmExpense(message: Message) {
+function confirmProposal(message: Message) {
     if (!message.proposal || message.saved || busy.value) return;
-    const { amount, date, category_id, note, payment_method } = message.proposal;
+
+    const proposal = message.proposal;
+    const isUdhaar = proposal.kind === 'udhaar';
+    const targetRoute = isUdhaar ? route('loans.store') : route('expenses.store');
+    const payload = isUdhaar
+        ? {
+              type: proposal.type ?? 'given',
+              person: proposal.person ?? '',
+              amount: proposal.amount,
+              date: proposal.date,
+              due_date: proposal.due_date ?? null,
+              note: proposal.note,
+          }
+        : {
+              amount: proposal.amount,
+              date: proposal.date,
+              category_id: proposal.category_id ?? null,
+              note: proposal.note,
+              payment_method: proposal.payment_method ?? 'cash',
+          };
+
     busy.value = true;
-    router.post(
-        route('expenses.store'),
-        { amount, date, category_id, note, payment_method },
-        {
-            preserveScroll: true,
-            preserveState: true,
-            onSuccess: () => {
-                message.saved = true;
-                open.value = true;
-                savePersistedState();
-                scrollDown();
-            },
-            onFinish: () => {
-                busy.value = false;
-            },
+    router.post(targetRoute, payload, {
+        preserveScroll: true,
+        preserveState: true,
+        onSuccess: () => {
+            message.saved = true;
+            open.value = true;
+            savePersistedState();
+            scrollDown();
         },
-    );
+        onFinish: () => {
+            busy.value = false;
+        },
+    });
 }
 </script>
 
@@ -236,12 +256,24 @@ function confirmExpense(message: Message) {
                     </p>
                     <p v-if="m.answeredBy" class="mt-1 text-[10px] text-muted-foreground">{{ m.answeredBy }}</p>
                     <div v-if="m.proposal" class="mt-2 rounded-lg border p-3">
-                        <p class="font-medium">{{ formatMoney(m.proposal.amount) }} · {{ m.proposal.category ?? 'Uncategorized' }}</p>
-                        <p class="text-xs text-muted-foreground">
-                            {{ formatDate(m.proposal.date) }} · {{ m.proposal.payment_method }}<span v-if="m.proposal.note"> · {{ m.proposal.note }}</span>
-                        </p>
+                        <template v-if="m.proposal.kind === 'udhaar'">
+                            <p class="font-medium">
+                                Udhaar ({{ m.proposal.type === 'taken' ? 'To pay' : 'To receive' }}) · {{ formatMoney(m.proposal.amount) }}
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                {{ m.proposal.person }} · {{ formatDate(m.proposal.date) }}
+                                <span v-if="m.proposal.due_date"> · Due {{ formatDate(m.proposal.due_date) }}</span>
+                                <span v-if="m.proposal.note"> · {{ m.proposal.note }}</span>
+                            </p>
+                        </template>
+                        <template v-else>
+                            <p class="font-medium">{{ formatMoney(m.proposal.amount) }} · {{ m.proposal.category ?? 'Uncategorized' }}</p>
+                            <p class="text-xs text-muted-foreground">
+                                {{ formatDate(m.proposal.date) }} · {{ m.proposal.payment_method }}<span v-if="m.proposal.note"> · {{ m.proposal.note }}</span>
+                            </p>
+                        </template>
                         <p v-if="m.saved" class="mt-2 text-xs text-green-600 dark:text-green-400">Saved.</p>
-                        <Button v-else size="sm" class="mt-2" :disabled="busy" @click="confirmExpense(m)">Confirm</Button>
+                        <Button v-else size="sm" class="mt-2" :disabled="busy" @click="confirmProposal(m)">Confirm</Button>
                     </div>
                 </div>
                 <p v-if="busy" class="text-xs text-muted-foreground">Working...</p>

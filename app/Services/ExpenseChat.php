@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\AiLimitReached;
 use App\Models\Expense;
+use App\Models\Loan;
 use App\Models\User;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Carbon;
@@ -168,7 +169,7 @@ class ExpenseChat
             .'Money is in Pakistani rupees (Rs). The user categories are: '.$categories.'. '
             .'Reply in the language the user writes in (English, Urdu or Roman Urdu), briefly and in plain text without markdown. '
             .'Get every figure from the tools; never guess numbers. '
-            .'To record an expense call propose_expense. It does not save anything: tell the user to press Confirm. '
+            .'To record an expense call propose_expense. To record udhaar (money given or taken) call propose_udhaar. Neither saves anything: tell the user to press Confirm. '
             .'Only help with this tracker and personal budgeting.';
     }
 
@@ -182,6 +183,7 @@ class ExpenseChat
             'search_expenses' => $this->searchExpenses($month, $input),
             'get_udhaar' => $this->udhaar(),
             'propose_expense' => $this->propose($input),
+            'propose_udhaar' => $this->proposeUdhaar($input),
             default => ['error' => 'Unknown tool.'],
         };
     }
@@ -255,6 +257,7 @@ class ExpenseChat
         $note = is_string($input['note'] ?? null) ? mb_substr(trim($input['note']), 0, 255) : '';
 
         $this->proposal = [
+            'kind' => 'expense',
             'amount' => round((float) $amount, 2),
             'date' => $date,
             'category_id' => $categoryId,
@@ -264,6 +267,52 @@ class ExpenseChat
         ];
 
         return ['status' => 'waiting for the user to press Confirm', 'expense' => $this->proposal];
+    }
+
+    private function proposeUdhaar(array $input): array
+    {
+        $amount = $input['amount'] ?? null;
+
+        if (! is_numeric($amount) || $amount <= 0 || $amount > 9999999999) {
+            return ['error' => 'A positive amount is required.'];
+        }
+
+        $person = is_string($input['person'] ?? null) ? mb_substr(trim($input['person']), 0, 100) : '';
+
+        if ($person === '') {
+            return ['error' => 'The person name is required.'];
+        }
+
+        $type = in_array($input['type'] ?? null, Loan::TYPES, true) ? $input['type'] : 'given';
+        $date = $this->validDate($input['date'] ?? null) ?? Carbon::today()->toDateString();
+        $dueDate = $this->validDate($input['due_date'] ?? null);
+
+        if ($dueDate !== null && $dueDate < $date) {
+            $dueDate = null;
+        }
+
+        $note = is_string($input['note'] ?? null) ? mb_substr(trim($input['note']), 0, 255) : '';
+
+        $this->proposal = [
+            'kind' => 'udhaar',
+            'type' => $type,
+            'person' => $person,
+            'amount' => round((float) $amount, 2),
+            'date' => $date,
+            'due_date' => $dueDate,
+            'note' => $note === '' ? null : $note,
+        ];
+
+        return ['status' => 'waiting for the user to press Confirm', 'udhaar' => $this->proposal];
+    }
+
+    private function validDate(mixed $value): ?string
+    {
+        if (is_string($value) && preg_match('/^(\d{4})-(\d\d)-(\d\d)$/', $value, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return $value;
+        }
+
+        return null;
     }
 
     private function categoryId(string $name): ?int
@@ -311,6 +360,14 @@ class ExpenseChat
                 'date' => $text('YYYY-MM-DD, defaults to today'),
                 'payment_method' => ['type' => 'string', 'enum' => Expense::PAYMENT_METHODS],
             ], ['amount']),
+            $tool('propose_udhaar', 'Prepare a new udhaar (loan) entry for the user to confirm.', [
+                'amount' => ['type' => 'number'],
+                'person' => $text('Name of the person'),
+                'type' => ['type' => 'string', 'enum' => Loan::TYPES, 'description' => 'given = money lent to receive back; taken = money borrowed to pay back'],
+                'date' => $text('YYYY-MM-DD, defaults to today'),
+                'due_date' => $text('Optional YYYY-MM-DD due date'),
+                'note' => $text('Short note'),
+            ], ['amount', 'person']),
         ];
     }
 }

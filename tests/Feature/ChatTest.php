@@ -57,6 +57,23 @@ it('proposes an expense without saving it', function () {
     expect($this->user->expenses()->count())->toBe(0);
 });
 
+it('proposes an udhaar entry without saving it', function () {
+    Http::fake(['ai.test/*' => Http::sequence()
+        ->push(toolCall('propose_udhaar', ['amount' => 750, 'person' => 'Shahid', 'type' => 'given']))
+        ->push(answer('Press Confirm to save udhaar.'))]);
+
+    $this->actingAs($this->user)
+        ->postJson(route('chat.store'), ['message' => 'add 750 udhaar for Shahid'])
+        ->assertOk()
+        ->assertJsonPath('proposal.kind', 'udhaar')
+        ->assertJsonPath('proposal.amount', 750)
+        ->assertJsonPath('proposal.person', 'Shahid')
+        ->assertJsonPath('proposal.type', 'given')
+        ->assertJsonPath('proposal.date', '2026-12-10');
+
+    expect($this->user->loans()->count())->toBe(0);
+});
+
 it('explains when the free limit is used up', function () {
     Http::fake(['ai.test/*' => Http::response([], 429)]);
 

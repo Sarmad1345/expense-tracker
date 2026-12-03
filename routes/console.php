@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 // Best effort only: recurring expenses are also generated lazily on page load.
 Schedule::command('expenses:generate-recurring')->dailyAt('00:10');
+Schedule::command('reminders:send')->dailyAt('09:00');

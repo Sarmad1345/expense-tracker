@@ -29,10 +29,11 @@ let owner: number | null = null;
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useVoiceInput } from '@/composables/useVoiceInput';
 import { formatDate, formatMoney } from '@/lib/money';
 import { router, usePage } from '@inertiajs/vue3';
 import axios from 'axios';
-import { MessageCircle, Send, X } from 'lucide-vue-next';
+import { MessageCircle, Mic, MicOff, Send, Trash2, X } from 'lucide-vue-next';
 import { computed, nextTick, watch } from 'vue';
 
 interface Quota {
@@ -54,15 +55,65 @@ const models = computed(() => (page.props.chat_models ?? []) as { id: string; la
 const labelOf = (id: string) => models.value.find((m) => m.id === id)?.label ?? id;
 
 const userId = (page.props.auth as { user?: { id: number } } | undefined)?.user?.id ?? null;
+const storageKey = (id: number) => `expense_chat_state_${id}`;
+
+function loadPersistedState(id: number) {
+    try {
+        const raw = localStorage.getItem(storageKey(id));
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as { open?: boolean; messages?: Message[] };
+        if (Array.isArray(parsed.messages)) {
+            messages.value = parsed.messages.slice(-50);
+        }
+        if (typeof parsed.open === 'boolean') {
+            open.value = parsed.open;
+        }
+    } catch {
+        // Ignore corrupted storage.
+    }
+}
+
+function savePersistedState() {
+    if (!owner) return;
+    try {
+        localStorage.setItem(
+            storageKey(owner),
+            JSON.stringify({
+                open: open.value,
+                messages: messages.value.slice(-50),
+            }),
+        );
+    } catch {
+        // Ignore storage quota errors.
+    }
+}
+
 if (owner !== userId) {
     owner = userId;
     messages.value = [];
     open.value = false;
+    if (userId) {
+        loadPersistedState(userId);
+    }
+}
+
+watch([messages, open], savePersistedState, { deep: true });
+
+function clearHistory() {
+    messages.value = [];
+    savePersistedState();
 }
 
 const text = ref('');
 const busy = ref(false);
 const list = ref<HTMLElement | null>(null);
+
+const voice = useVoiceInput({
+    lang: 'en-PK',
+    onResult: (transcript) => {
+        text.value = transcript;
+    },
+});
 
 async function scrollDown() {
     await nextTick();
@@ -75,7 +126,7 @@ async function send() {
 
     const history = messages.value
         .filter((m) => !m.failed)
-        .slice(-6)
+        .slice(-12)
         .map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
 
     messages.value.push({ role: 'user', content: message });
@@ -111,8 +162,15 @@ function confirmExpense(message: Message) {
         {
             preserveScroll: true,
             preserveState: true,
-            onSuccess: () => (message.saved = true),
-            onFinish: () => (busy.value = false),
+            onSuccess: () => {
+                message.saved = true;
+                open.value = true;
+                savePersistedState();
+                scrollDown();
+            },
+            onFinish: () => {
+                busy.value = false;
+            },
         },
     );
 }
@@ -149,7 +207,19 @@ function confirmExpense(message: Message) {
                         {{ quota.remaining }} of {{ quota.limit }} messages left today
                     </p>
                 </div>
-                <button type="button" aria-label="Close chat" @click="open = false"><X class="size-4" /></button>
+                <div class="flex items-center gap-2">
+                    <button
+                        v-if="messages.length"
+                        type="button"
+                        class="text-muted-foreground hover:text-foreground"
+                        title="Clear chat history"
+                        aria-label="Clear chat history"
+                        @click="clearHistory"
+                    >
+                        <Trash2 class="size-4" />
+                    </button>
+                    <button type="button" aria-label="Close chat" @click="open = false"><X class="size-4" /></button>
+                </div>
             </header>
 
             <div ref="list" class="flex-1 space-y-3 overflow-y-auto p-3 text-sm">
@@ -185,15 +255,30 @@ function confirmExpense(message: Message) {
                 </select>
             </div>
 
-            <form class="flex gap-2 p-3 pt-2" @submit.prevent="send">
-                <Input
-                    v-model="text"
-                    maxlength="500"
-                    :disabled="usedUp"
-                    :placeholder="usedUp ? 'Daily limit reached, try tomorrow' : 'Type a question...'"
-                    aria-label="Message"
-                />
-                <Button type="submit" size="icon" :disabled="busy || usedUp" aria-label="Send"><Send /></Button>
+            <form class="p-3 pt-2" @submit.prevent="send">
+                <p v-if="voice.error.value" class="mb-2 text-xs text-destructive">{{ voice.error.value }}</p>
+                <div class="flex gap-2">
+                    <Input
+                        v-model="text"
+                        maxlength="500"
+                        :disabled="usedUp"
+                        :placeholder="usedUp ? 'Daily limit reached, try tomorrow' : voice.listening.value ? 'Listening...' : 'Type or speak a question...'"
+                        aria-label="Message"
+                    />
+                    <Button
+                        v-if="voice.supported"
+                        type="button"
+                        :variant="voice.listening.value ? 'destructive' : 'outline'"
+                        size="icon"
+                        :disabled="busy || usedUp"
+                        :aria-label="voice.listening.value ? 'Stop voice input' : 'Speak message'"
+                        @click="voice.toggle"
+                    >
+                        <MicOff v-if="voice.listening.value" class="animate-pulse" />
+                        <Mic v-else />
+                    </Button>
+                    <Button type="submit" size="icon" :disabled="busy || usedUp" aria-label="Send"><Send /></Button>
+                </div>
             </form>
         </section>
     </template>

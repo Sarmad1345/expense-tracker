@@ -34,7 +34,7 @@ class ChatController extends Controller
         $data = $request->validate([
             'message' => ['required', 'string', 'max:500'],
             'model' => ['nullable', 'string', Rule::in(array_keys(ExpenseChat::providers()))],
-            'history' => ['array', 'max:6'],
+            'history' => ['array', 'max:12'],
             'history.*.role' => ['required', Rule::in(['user', 'assistant'])],
             'history.*.content' => ['required', 'string', 'max:2000'],
         ]);

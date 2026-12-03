@@ -2,11 +2,15 @@
 
 namespace App\Services;
 
+use App\Exceptions\AiLimitReached;
 use App\Models\Expense;
 use App\Models\User;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 
 /**
  * Chat about one user's money. The model only reaches data through the tools
@@ -23,9 +27,90 @@ class ExpenseChat
 
     /**
      * @param  array<int, array{role: string, content: string}>  $history
-     * @return array{reply: string, proposal: array<string, mixed>|null}
+     * @param  string|null  $preferred  model id to try first; the others remain as backup
+     * @return array{reply: string, proposal: array<string, mixed>|null, model: string}
      */
-    public function reply(string $message, array $history = []): array
+    public function reply(string $message, array $history = [], ?string $preferred = null): array
+    {
+        $started = now()->getTimestamp();
+        $failure = null;
+        $models = self::providers();
+
+        if ($preferred !== null && isset($models[$preferred])) {
+            $models = [$preferred => $models[$preferred]] + $models;
+        }
+
+        foreach ($models as $name => $provider) {
+            if (Cache::has("ai:resting:{$name}")) {
+                continue;
+            }
+
+            // Stay below the web server's 60 second timeout.
+            if (now()->getTimestamp() - $started > 35) {
+                break;
+            }
+
+            try {
+                // Each provider starts the question afresh.
+                $this->proposal = null;
+
+                return $this->ask($provider, $message, $history) + ['model' => $name];
+            } catch (Throwable $e) {
+                report($e);
+                $this->rest($name, $e);
+
+                if (! ($e instanceof RequestException && $e->response->status() === 429)) {
+                    $failure = $e;
+                }
+            }
+        }
+
+        // Only quota problems (or everyone resting) means "try later".
+        throw $failure ?? new AiLimitReached('All free AI providers are at their limit.');
+    }
+
+    /**
+     * Every usable model (its provider has a key), in backup order.
+     *
+     * @return array<string, array{key: string, base_url: string, model: string, label?: string}>
+     */
+    public static function providers(): array
+    {
+        $providers = array_filter(config('ai.providers', []), fn ($provider) => ! empty($provider['key']));
+
+        foreach (config('ai.extra_models', []) as $id => $extra) {
+            if (isset($providers[$extra['provider']])) {
+                $providers[$id] = ['model' => $extra['model'], 'label' => $extra['label']] + $providers[$extra['provider']];
+            }
+        }
+
+        return $providers;
+    }
+
+    /** @return array<int, array{id: string, label: string}> */
+    public static function choices(): array
+    {
+        return collect(self::providers())
+            ->map(fn ($provider, $id) => ['id' => $id, 'label' => $provider['label'] ?? $id])
+            ->values()
+            ->all();
+    }
+
+    /** Leave a failing provider alone for a while instead of waiting on it every time. */
+    private function rest(string $name, Throwable $e): void
+    {
+        $status = $e instanceof RequestException ? $e->response->status() : null;
+
+        $seconds = match (true) {
+            $status === 429 => min(max((int) $e->response->header('retry-after'), 60), 3600),
+            $status === 401, $status === 403 => 3600,
+            default => 30,
+        };
+
+        Cache::put("ai:resting:{$name}", true, $seconds);
+    }
+
+    private function ask(array $provider, string $message, array $history): array
     {
         $messages = [
             ['role' => 'system', 'content' => $this->instructions()],
@@ -34,10 +119,10 @@ class ExpenseChat
         ];
 
         for ($round = 0; $round < self::MAX_ROUNDS; $round++) {
-            $answer = Http::withToken(config('ai.key'))
-                ->timeout(30)
-                ->post(rtrim(config('ai.base_url'), '/').'/chat/completions', [
-                    'model' => config('ai.model'),
+            $answer = Http::withToken($provider['key'])
+                ->timeout(20)
+                ->post(rtrim($provider['base_url'], '/').'/chat/completions', [
+                    'model' => $provider['model'],
                     'messages' => $messages,
                     'tools' => $this->tools(),
                     'temperature' => 0.2,

@@ -45,7 +45,9 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
-            'chat_enabled' => (bool) config('ai.key'),
+            'chat_enabled' => \App\Services\ExpenseChat::providers() !== [],
+            'chat_models' => fn () => $request->user() ? \App\Services\ExpenseChat::choices() : [],
+            'chat_quota' => fn () => $request->user() ? \App\Http\Controllers\ChatController::quota($request->user()->id) : null,
         ]);
     }
 }

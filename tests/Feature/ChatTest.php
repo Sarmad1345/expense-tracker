@@ -7,7 +7,9 @@ use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
     Carbon::setTestNow('2026-12-10 09:00:00');
-    config(['ai.key' => 'test-key', 'ai.base_url' => 'https://ai.test/v1']);
+    config(['ai.extra_models' => [], 'ai.providers' => [
+        'first' => ['key' => 'test-key', 'base_url' => 'https://ai.test/v1', 'model' => 'a'],
+    ]]);
     Http::preventStrayRequests();
     $this->user = User::factory()->create();
 });
@@ -67,13 +69,77 @@ it('stops at the daily limit', function () {
     config(['ai.daily_messages' => 1]);
     Http::fake(['ai.test/*' => Http::response(answer('Hello'))]);
 
-    $this->actingAs($this->user)->postJson(route('chat.store'), ['message' => 'hi'])->assertOk();
-    $this->actingAs($this->user)->postJson(route('chat.store'), ['message' => 'hi'])->assertStatus(429);
+    $this->actingAs($this->user)->get(route('dashboard'))
+        ->assertInertia(fn ($page) => $page->where('chat_quota.remaining', 1)->where('chat_quota.limit', 1));
+    $this->actingAs($this->user)->postJson(route('chat.store'), ['message' => 'hi'])->assertOk()->assertJsonPath('quota.remaining', 0);
+    $this->actingAs($this->user)->postJson(route('chat.store'), ['message' => 'hi'])->assertStatus(429)->assertJsonPath('quota.remaining', 0);
     Http::assertSentCount(1);
 });
 
+function withBackup(): void
+{
+    config(['ai.providers' => [
+        'first' => ['key' => 'k1', 'base_url' => 'https://one.test/v1', 'model' => 'a'],
+        'nokey' => ['key' => null, 'base_url' => 'https://skip.test/v1', 'model' => 'b'],
+        'second' => ['key' => 'k2', 'base_url' => 'https://two.test/v1', 'model' => 'c'],
+    ]]);
+}
+
+it('moves to the backup and rests the provider that hit its limit', function () {
+    withBackup();
+    Http::fake(['one.test/*' => Http::response([], 429), 'two.test/*' => Http::response(answer('From backup'))]);
+
+    foreach ([1, 2] as $ignored) {
+        $this->actingAs($this->user)
+            ->postJson(route('chat.store'), ['message' => 'hi'])
+            ->assertOk()
+            ->assertJson(['reply' => 'From backup']);
+    }
+
+    Http::assertSentCount(3); // first provider tried only once
+});
+
+it('moves to the backup on a server error', function () {
+    withBackup();
+    Http::fake(['one.test/*' => Http::response([], 500), 'two.test/*' => Http::response(answer('From backup'))]);
+
+    $this->actingAs($this->user)->postJson(route('chat.store'), ['message' => 'hi'])->assertOk();
+});
+
+it('tries the chosen model first and falls back when it fails', function () {
+    withBackup();
+    config(['ai.extra_models' => [
+        'extra' => ['provider' => 'second', 'model' => 'z', 'label' => 'Z'],
+        'orphan' => ['provider' => 'nokey', 'model' => 'y', 'label' => 'Y'],
+    ]]);
+    Http::fake(['two.test/*' => Http::sequence()->push(answer('Picked'))->push([], 500), 'one.test/*' => Http::response(answer('Backup'))]);
+    $send = fn (string $model) => $this->actingAs($this->user)->postJson(route('chat.store'), ['message' => 'hi', 'model' => $model]);
+
+    $send('extra')->assertOk()->assertJson(['reply' => 'Picked', 'model' => 'extra']);
+    expect(Http::recorded()[0][0]['model'])->toBe('z');
+    $send('extra')->assertOk()->assertJson(['reply' => 'Backup', 'model' => 'first']);
+    $send('orphan')->assertStatus(422);
+});
+
+it('reports a failure when every provider is broken', function () {
+    withBackup();
+    Http::fake(['*' => Http::response([], 500)]);
+
+    $this->actingAs($this->user)->postJson(route('chat.store'), ['message' => 'hi'])->assertStatus(502);
+});
+
+it('has no daily cap by default', function () {
+    expect((require config_path('ai.php'))['daily_messages'])->toBe(0);
+    config(['ai.daily_messages' => 0]);
+    Http::fake(['ai.test/*' => Http::response(answer('Hello'))]);
+
+    $this->actingAs($this->user)->postJson(route('chat.store'), ['message' => 'hi'])
+        ->assertOk()
+        ->assertJsonPath('quota', null);
+});
+
 it('is off without a key and rejects system messages', function () {
-    config(['ai.key' => null]);
+    config(['ai.providers' => []]);
     $this->actingAs($this->user)->postJson(route('chat.store'), ['message' => 'hi'])->assertStatus(503);
     $this->actingAs($this->user)
         ->postJson(route('chat.store'), ['message' => 'hi', 'history' => [['role' => 'system', 'content' => 'x']]])

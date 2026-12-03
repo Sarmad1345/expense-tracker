@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\LoanPayment;
 use App\Models\PlannedItem;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -28,7 +29,7 @@ class MonthSummary
     /**
      * @return array{
      *     month: string, label: string, start: string, end: string,
-     *     budget: float, added: float, total_available: float,
+     *     budget: float, added: float, udhaar: float, total_available: float,
      *     spent: float, remaining: float,
      *     days_in_month: int, days_left: int,
      *     daily_limit: float|null, today_spent: float|null, over_daily_limit: bool,
@@ -54,7 +55,16 @@ class MonthSummary
         $added = (float) $user->incomes()->where($inMonth('date'))->sum('amount');
         $spent = (float) $user->expenses()->where($inMonth('date'))->sum('amount');
 
-        $totalAvailable = $budget + $added;
+        // Udhaar moves cash without being income or an expense: borrowing and
+        // getting money back add to the balance, lending and repaying reduce it.
+        $lent = fn (string $type) => (float) $user->loans()->where('type', $type)->where($inMonth('date'))->sum('amount');
+        $repaid = fn (string $type) => (float) LoanPayment::query()
+            ->whereHas('loan', fn ($q) => $q->where('user_id', $user->id)->where('type', $type))
+            ->where($inMonth('date'))
+            ->sum('amount');
+        $udhaar = round($lent('taken') - $lent('given') + $repaid('given') - $repaid('taken'), 2);
+
+        $totalAvailable = $budget + $added + $udhaar;
         $remaining = $totalAvailable - $spent;
 
         $daysInMonth = $start->daysInMonth;
@@ -90,6 +100,7 @@ class MonthSummary
             'end' => $range[1],
             'budget' => $budget,
             'added' => $added,
+            'udhaar' => $udhaar,
             'total_available' => $totalAvailable,
             'spent' => $spent,
             'remaining' => $remaining,

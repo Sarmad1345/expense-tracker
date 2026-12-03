@@ -98,7 +98,7 @@ const cardClass = 'rounded-xl border border-sidebar-border/70 bg-card p-4 dark:b
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 class="text-xl font-semibold">Udhaar</h1>
-                    <p class="text-sm text-muted-foreground">Money lent and borrowed. It does not change your monthly budget.</p>
+                    <p class="text-sm text-muted-foreground">Lending lowers that month's balance, borrowing raises it. Repayments reverse it.</p>
                 </div>
                 <Button @click="openForm()"><Plus /> Add udhaar</Button>
             </div>

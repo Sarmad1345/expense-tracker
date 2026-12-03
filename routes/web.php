@@ -3,6 +3,7 @@
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\IncomeController;
@@ -57,6 +58,9 @@ Route::middleware(['auth', 'verified', 'recurring'])->group(function () {
         ->parameters(['recurring' => 'recurringExpense']);
 
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('reports/pdf', [ReportController::class, 'pdf'])->name('reports.pdf');
+
+    Route::post('chat', [ChatController::class, 'store'])->middleware('throttle:10,1')->name('chat.store');
 });
 
 require __DIR__.'/settings.php';

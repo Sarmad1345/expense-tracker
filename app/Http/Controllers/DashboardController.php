@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PlannedItem;
+use App\Services\BudgetAlerts;
 use App\Services\MonthSummary;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -37,8 +38,11 @@ class DashboardController extends Controller
             ])
             ->values();
 
+        $summary = MonthSummary::for($user, $month, $today);
+
         return Inertia::render('Dashboard', [
-            'summary' => MonthSummary::for($user, $month, $today),
+            'summary' => $summary,
+            'alerts' => BudgetAlerts::for($user, $summary),
             'categories' => $user->categories()->orderBy('name')->get(),
             'recent_expenses' => $user->expenses()
                 ->with('category')

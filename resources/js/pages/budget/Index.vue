@@ -141,6 +141,7 @@ const cardClass = 'rounded-xl border border-sidebar-border/70 bg-card p-4 dark:b
                     </div>
                     <div class="mt-1 text-xs text-muted-foreground">
                         {{ spentPct }}% of {{ formatMoney(summary.total_available) }} used
+                        <template v-if="summary.udhaar"> · includes udhaar {{ summary.udhaar > 0 ? '+' : '-' }} {{ formatMoney(Math.abs(summary.udhaar)) }}</template>
                         <template v-if="summary.daily_limit !== null">
                             · {{ formatMoney(summary.daily_limit) }}/day for {{ summary.days_left }} days left</template
                         >

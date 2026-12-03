@@ -2,13 +2,14 @@
 import MonthSwitcher from '@/components/finance/MonthSwitcher.vue';
 import CategoryPieChart from '@/components/reports/CategoryPieChart.vue';
 import DailyBarChart from '@/components/reports/DailyBarChart.vue';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, formatMoney, formatMonth } from '@/lib/money';
 import { type BreadcrumbItem } from '@/types';
 import { PAYMENT_METHODS, type MonthSummary } from '@/types/finance';
 import { Head } from '@inertiajs/vue3';
-import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Minus, TrendingUp, Wallet } from 'lucide-vue-next';
+import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Download, Minus, TrendingUp, Wallet } from 'lucide-vue-next';
 import { computed } from 'vue';
 
 interface CategoryRow {
@@ -113,7 +114,12 @@ function diffClass(diff: number): string {
                     <h1 class="text-xl font-semibold tracking-tight">Reports</h1>
                     <p class="text-sm text-muted-foreground">Where your money went in {{ summary.label }}</p>
                 </div>
-                <MonthSwitcher :month="month" route-name="reports.index" />
+                <div class="flex flex-wrap items-center gap-2">
+                    <MonthSwitcher :month="month" route-name="reports.index" />
+                    <Button as-child variant="outline">
+                        <a :href="route('reports.pdf', { month })"><Download /> Download PDF</a>
+                    </Button>
+                </div>
             </div>
 
             <!-- Empty state -->

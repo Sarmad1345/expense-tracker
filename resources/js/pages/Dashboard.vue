@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import QuickAdd from '@/components/dashboard/QuickAdd.vue';
+import BudgetAlerts, { type BudgetAlert } from '@/components/dashboard/BudgetAlerts.vue';
 import ExpenseRow from '@/components/dashboard/ExpenseRow.vue';
 import TrendChart, { type TrendPoint } from '@/components/dashboard/TrendChart.vue';
 import ExpenseFormDialog from '@/components/finance/ExpenseFormDialog.vue';
@@ -29,6 +30,7 @@ const props = defineProps<{
     category_breakdown: CategorySpend[];
     trend: TrendPoint[];
     quick_added: string | null;
+    alerts: BudgetAlert[];
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Dashboard', href: '/dashboard' }];
@@ -74,6 +76,8 @@ const budgetOverspent = computed(() => props.summary.spent > props.summary.total
 
             <QuickAdd :added="quick_added" />
 
+            <BudgetAlerts :alerts="alerts" />
+
             <!-- Over daily limit warning -->
             <div
                 v-if="summary.over_daily_limit"
@@ -116,6 +120,7 @@ const budgetOverspent = computed(() => props.summary.spent > props.summary.total
                     <p class="mt-1 text-xs text-muted-foreground">
                         {{ formatMoney(summary.budget) }} budget
                         <span class="text-green-600 dark:text-green-400">+ {{ formatMoney(summary.added) }} added</span>
+                        <span v-if="summary.udhaar"> · udhaar {{ summary.udhaar > 0 ? '+' : '-' }} {{ formatMoney(Math.abs(summary.udhaar)) }}</span>
                     </p>
                 </div>
 

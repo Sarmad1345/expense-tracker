@@ -113,6 +113,7 @@ export interface MonthSummary {
     end: string;
     budget: number;
     added: number;
+    udhaar: number;
     total_available: number;
     spent: number;
     remaining: number;

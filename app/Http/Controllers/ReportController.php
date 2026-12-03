@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\MonthSummary;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +39,20 @@ class ReportController extends Controller
             'comparison' => $this->comparison($user, $summary, $previousSummary, $byCategory, $previousByCategory),
             'insights' => $this->insights($user, $month, $today, $summary, $byCategory, $daily),
         ]);
+    }
+
+    public function pdf(Request $request): HttpResponse
+    {
+        $user = $request->user();
+        $month = MonthSummary::parseMonth($request->query('month'));
+
+        return Pdf::loadView('pdf.report', [
+            'name' => $user->name,
+            'summary' => MonthSummary::for($user, $month),
+            'categories' => $this->byCategory($user, $month),
+            'expenses' => $this->monthExpenses($user, $month)->with('category')->orderBy('date')->orderBy('id')->get(),
+            'loans' => $user->loans()->with('payments')->orderBy('date')->get()->filter(fn ($loan) => $loan->remaining() > 0),
+        ])->download('expense-report-'.$month->format('Y-m').'.pdf');
     }
 
     /**

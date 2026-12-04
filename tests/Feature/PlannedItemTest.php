@@ -140,3 +140,23 @@ it('includes pending plans in the projected balance', function () {
             ->has('pending', 1));
     Carbon::setTestNow();
 });
+
+it('moves overdue pending items of the user to today in the current month', function () {
+    Carbon::setTestNow('2026-12-10');
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+
+    $overdue = makePlan($user, ['due_date' => '2026-11-25']);
+    $doneOverdue = makePlan($user, ['due_date' => '2026-11-20', 'status' => PlannedItem::STATUS_DONE]);
+    $otherOverdue = makePlan($other, ['due_date' => '2026-11-15']);
+
+    $this->actingAs($user)
+        ->post(route('planned-items.move-overdue'), ['month' => '2026-12'])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($overdue->fresh()->due_date->toDateString())->toBe('2026-12-10')
+        ->and($doneOverdue->fresh()->due_date->toDateString())->toBe('2026-11-20')
+        ->and($otherOverdue->fresh()->due_date->toDateString())->toBe('2026-11-15');
+    Carbon::setTestNow();
+});

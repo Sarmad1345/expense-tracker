@@ -41,3 +41,19 @@ it('blocks other users', function () {
     $this->actingAs($other)->delete(route('loans.payments.destroy', [$this->loan, $payment]))->assertForbidden();
     $this->actingAs($other)->delete(route('loans.destroy', $this->loan))->assertForbidden();
 });
+
+it('groups open loans by person case-insensitively with net balance', function () {
+    $this->user->loans()->create(['type' => 'taken', 'person' => 'ali', 'amount' => 350, 'date' => '2026-12-02']);
+    $this->user->loans()->create(['type' => 'given', 'person' => 'Bilal', 'amount' => 200, 'date' => '2026-12-03']);
+
+    $this->actingAs($this->user)
+        ->get(route('loans.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('by_person', 2)
+            ->where('by_person.0.to_receive', 1000)
+            ->where('by_person.0.to_pay', 350)
+            ->where('by_person.0.net', 650)
+            ->where('by_person.0.entries_count', 2)
+            ->where('by_person.1.person', 'Bilal')
+            ->where('by_person.1.net', 200));
+});

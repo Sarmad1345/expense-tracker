@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\LoanPayment;
 use App\Models\PlannedItem;
+use App\Models\SavingsEntry;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 
@@ -29,7 +30,7 @@ class MonthSummary
     /**
      * @return array{
      *     month: string, label: string, start: string, end: string,
-     *     budget: float, added: float, udhaar: float, total_available: float,
+     *     budget: float, added: float, udhaar: float, savings_adjustment: float, total_available: float,
      *     spent: float, remaining: float,
      *     days_in_month: int, days_left: int,
      *     daily_limit: float|null, today_spent: float|null, over_daily_limit: bool,
@@ -64,7 +65,14 @@ class MonthSummary
             ->sum('amount');
         $udhaar = round($lent('taken') - $lent('given') + $repaid('given') - $repaid('taken'), 2);
 
-        $totalAvailable = $budget + $added + $udhaar;
+        $savingsNet = (float) SavingsEntry::query()
+            ->whereHas('goal', fn ($q) => $q->where('user_id', $user->id))
+            ->where('affects_budget', true)
+            ->where($inMonth('date'))
+            ->sum('amount');
+        $savingsAdjustment = round(-$savingsNet, 2);
+
+        $totalAvailable = $budget + $added + $udhaar + $savingsAdjustment;
         $remaining = $totalAvailable - $spent;
 
         $daysInMonth = $start->daysInMonth;
@@ -101,6 +109,7 @@ class MonthSummary
             'budget' => $budget,
             'added' => $added,
             'udhaar' => $udhaar,
+            'savings_adjustment' => $savingsAdjustment,
             'total_available' => $totalAvailable,
             'spent' => $spent,
             'remaining' => $remaining,

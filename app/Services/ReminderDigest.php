@@ -76,11 +76,17 @@ class ReminderDigest
         $recurringDue = $user->reminder_recurring_due
             ? $user->recurringExpenses()
                 ->where('active', true)
-                ->where(function ($q) use ($monthKey) {
-                    $q->whereNull('last_generated_month')
-                        ->orWhere('last_generated_month', '!=', $monthKey);
+                ->where(function ($q) use ($monthKey, $maxDay, $cutoffStr) {
+                    $q->where(function ($mq) use ($monthKey, $maxDay) {
+                        $mq->where(fn ($fq) => $fq->whereNull('frequency')->orWhere('frequency', 'monthly'))
+                            ->where(fn ($lq) => $lq->whereNull('last_generated_month')->orWhere('last_generated_month', '!=', $monthKey))
+                            ->where('day_of_month', '<=', $maxDay);
+                    })->orWhere(function ($oq) use ($cutoffStr) {
+                        $oq->whereIn('frequency', ['weekly', 'biweekly', 'yearly'])
+                            ->whereNotNull('next_run_date')
+                            ->where('next_run_date', '<=', $cutoffStr);
+                    });
                 })
-                ->where('day_of_month', '<=', $maxDay)
                 ->orderBy('day_of_month')
                 ->get()
                 ->map(fn ($item) => [
@@ -88,6 +94,8 @@ class ReminderDigest
                     'title' => $item->title,
                     'amount' => $item->amount,
                     'day_of_month' => $item->day_of_month,
+                    'frequency' => $item->frequency ?? 'monthly',
+                    'next_run_date' => $item->next_run_date?->toDateString(),
                 ])
                 ->values()
                 ->all()

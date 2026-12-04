@@ -33,6 +33,16 @@ export interface Income {
     note: string | null;
 }
 
+export interface RecurringIncome {
+    id: number;
+    source: string;
+    amount: number;
+    day_of_month: number;
+    note: string | null;
+    active: boolean;
+    last_generated_month: string | null;
+}
+
 export interface Expense {
     id: number;
     category_id: number | null;
@@ -58,12 +68,23 @@ export interface PlannedItem {
     expense?: Expense | null;
 }
 
+export type RecurringFrequency = 'weekly' | 'biweekly' | 'monthly' | 'yearly';
+
+export const RECURRING_FREQUENCIES: { value: RecurringFrequency; label: string }[] = [
+    { value: 'monthly', label: 'Monthly' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'biweekly', label: 'Every 2 weeks' },
+    { value: 'yearly', label: 'Yearly' },
+];
+
 export interface RecurringExpense {
     id: number;
     category_id: number | null;
     title: string;
     amount: number;
+    frequency?: RecurringFrequency;
     day_of_month: number;
+    next_run_date?: string | null;
     payment_method: PaymentMethod;
     active: boolean;
     last_generated_month: string | null;
@@ -94,6 +115,7 @@ export interface SavingsEntry {
     id: number;
     amount: number;
     date: string;
+    affects_budget?: boolean;
 }
 
 export interface SavingsGoal {
@@ -114,6 +136,7 @@ export interface MonthSummary {
     budget: number;
     added: number;
     udhaar: number;
+    savings_adjustment?: number;
     total_available: number;
     spent: number;
     remaining: number;

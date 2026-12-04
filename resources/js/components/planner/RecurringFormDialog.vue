@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { PAYMENT_METHODS, type Category, type PaymentMethod, type RecurringExpense } from '@/types/finance';
+import { todayString } from '@/lib/money';
+import { PAYMENT_METHODS, RECURRING_FREQUENCIES, type Category, type PaymentMethod, type RecurringExpense, type RecurringFrequency } from '@/types/finance';
 import { useForm } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 
@@ -21,7 +22,9 @@ const isEdit = computed(() => !!props.item);
 const form = useForm<{
     title: string;
     amount: string | number;
+    frequency: RecurringFrequency;
     day_of_month: number;
+    next_run_date: string;
     category_id: number | null;
     payment_method: PaymentMethod;
     active: boolean;
@@ -29,7 +32,9 @@ const form = useForm<{
 }>({
     title: '',
     amount: '',
+    frequency: 'monthly',
     day_of_month: 1,
+    next_run_date: todayString(),
     category_id: null,
     payment_method: 'cash',
     active: true,
@@ -37,13 +42,16 @@ const form = useForm<{
 });
 
 const today = new Date();
-const dayPassed = computed(() => !isEdit.value && Number(form.day_of_month) <= today.getDate());
+const isMonthly = computed(() => form.frequency === 'monthly');
+const dayPassed = computed(() => !isEdit.value && isMonthly.value && Number(form.day_of_month) <= today.getDate());
 
 function fill() {
     form.clearErrors();
     form.title = props.item?.title ?? '';
     form.amount = props.item?.amount ?? '';
+    form.frequency = props.item?.frequency ?? 'monthly';
     form.day_of_month = props.item?.day_of_month ?? today.getDate();
+    form.next_run_date = props.item?.next_run_date ?? todayString();
     form.category_id = props.item?.category_id ?? null;
     form.payment_method = props.item?.payment_method ?? 'cash';
     form.active = props.item?.active ?? true;
@@ -81,7 +89,7 @@ const selectClass =
             <form class="space-y-4" @submit.prevent="submit">
                 <DialogHeader>
                     <DialogTitle>{{ isEdit ? 'Edit recurring expense' : 'Add recurring expense' }}</DialogTitle>
-                    <DialogDescription>Added to your expenses automatically every month on the chosen day.</DialogDescription>
+                    <DialogDescription>Automatically added to your expenses on the chosen schedule.</DialogDescription>
                 </DialogHeader>
 
                 <div class="grid gap-2">
@@ -106,16 +114,29 @@ const selectClass =
                         <InputError :message="form.errors.amount" />
                     </div>
                     <div class="grid gap-2">
-                        <Label for="rec-day">Day of month</Label>
-                        <select id="rec-day" v-model.number="form.day_of_month" :class="selectClass">
-                            <option v-for="d in 31" :key="d" :value="d">{{ d }}</option>
+                        <Label for="rec-frequency">Repeat</Label>
+                        <select id="rec-frequency" v-model="form.frequency" :class="selectClass">
+                            <option v-for="f in RECURRING_FREQUENCIES" :key="f.value" :value="f.value">{{ f.label }}</option>
                         </select>
-                        <InputError :message="form.errors.day_of_month" />
+                        <InputError :message="form.errors.frequency" />
                     </div>
                 </div>
-                <p v-if="form.day_of_month > 28" class="-mt-2 text-xs text-muted-foreground">
-                    In shorter months it is added on the last day instead.
-                </p>
+
+                <div v-if="isMonthly" class="grid gap-2">
+                    <Label for="rec-day">Day of month</Label>
+                    <select id="rec-day" v-model.number="form.day_of_month" :class="selectClass">
+                        <option v-for="d in 31" :key="d" :value="d">{{ d }}</option>
+                    </select>
+                    <InputError :message="form.errors.day_of_month" />
+                    <p v-if="form.day_of_month > 28" class="text-xs text-muted-foreground">
+                        In shorter months it is added on the last day instead.
+                    </p>
+                </div>
+                <div v-else class="grid gap-2">
+                    <Label for="rec-next-date">Next due date</Label>
+                    <Input id="rec-next-date" v-model="form.next_run_date" type="date" required />
+                    <InputError :message="form.errors.next_run_date" />
+                </div>
 
                 <div class="grid grid-cols-2 gap-3">
                     <div class="grid gap-2">

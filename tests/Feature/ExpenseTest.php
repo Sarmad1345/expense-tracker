@@ -275,3 +275,86 @@ it('forbids updating or deleting another user\'s expense', function () {
         ->amount->toEqual(10)
         ->note->toBe('theirs');
 });
+
+it('duplicates an expense with its tags for today', function () {
+    \Illuminate\Support\Carbon::setTestNow('2026-12-10 09:00:00');
+    $expense = Expense::factory()->for($this->user)->create([
+        'amount' => 450,
+        'date' => '2026-11-05',
+        'category_id' => $this->grocery->id,
+        'note' => 'Eggs',
+        'payment_method' => 'card',
+    ]);
+    $tag = \App\Models\Tag::firstOrCreate(['user_id' => $this->user->id, 'name' => 'breakfast']);
+    $expense->tags()->sync([$tag->id]);
+
+    $this->actingAs($this->user)
+        ->post(route('expenses.duplicate', $expense))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($this->user->expenses()->count())->toBe(2);
+    $copy = $this->user->expenses()->whereDate('date', '2026-12-10')->sole();
+    expect($copy->amount)->toEqual(450)
+        ->and($copy->category_id)->toBe($this->grocery->id)
+        ->and($copy->note)->toBe('Eggs')
+        ->and($copy->payment_method)->toBe('card')
+        ->and($copy->tags->pluck('name')->all())->toBe(['breakfast']);
+
+    $otherExpense = Expense::factory()->create(['amount' => 99]);
+    $this->actingAs($this->user)
+        ->post(route('expenses.duplicate', $otherExpense))
+        ->assertForbidden();
+});
+
+it('searches across notes, category names and tags, and sorts expenses', function () {
+    $tag = \App\Models\Tag::firstOrCreate(['user_id' => $this->user->id, 'name' => 'office']);
+    $a = Expense::factory()->for($this->user)->create(['amount' => 100, 'date' => '2026-11-01', 'category_id' => $this->grocery->id, 'note' => 'Apples']);
+    $b = Expense::factory()->for($this->user)->create(['amount' => 900, 'date' => '2026-11-02', 'category_id' => $this->food->id, 'note' => 'Lunch']);
+    $b->tags()->sync([$tag->id]);
+
+    $this->actingAs($this->user)
+        ->get(route('expenses.index', ['month' => '2026-11', 'search' => 'groc']))
+        ->assertInertia(fn (Assert $page) => $page->has('expenses', 1)->where('expenses.0.id', $a->id));
+
+    $this->actingAs($this->user)
+        ->get(route('expenses.index', ['month' => '2026-11', 'search' => 'office']))
+        ->assertInertia(fn (Assert $page) => $page->has('expenses', 1)->where('expenses.0.id', $b->id));
+
+    $this->actingAs($this->user)
+        ->get(route('expenses.index', ['month' => '2026-11', 'sort' => 'amount_asc']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('filters.sort', 'amount_asc')
+            ->where('expenses.0.id', $a->id)
+            ->where('expenses.1.id', $b->id));
+});
+
+it('bulk updates and bulk deletes only the current user\'s expenses', function () {
+    $e1 = Expense::factory()->for($this->user)->create(['amount' => 50, 'category_id' => null]);
+    $e2 = Expense::factory()->for($this->user)->create(['amount' => 70, 'category_id' => null]);
+    $theirs = Expense::factory()->create(['amount' => 90, 'category_id' => null]);
+
+    $this->actingAs($this->user)
+        ->post(route('expenses.bulk-update'), [
+            'ids' => [$e1->id, $e2->id, $theirs->id],
+            'set_category' => true,
+            'category_id' => $this->grocery->id,
+            'add_tags' => ['weekly'],
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($e1->fresh()->category_id)->toBe($this->grocery->id)
+        ->and($e2->fresh()->category_id)->toBe($this->grocery->id)
+        ->and($e1->fresh()->tags->pluck('name')->all())->toBe(['weekly'])
+        ->and($theirs->fresh()->category_id)->toBeNull();
+
+    $this->actingAs($this->user)
+        ->post(route('expenses.bulk-destroy'), [
+            'ids' => [$e1->id, $theirs->id],
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(Expense::find($e1->id))->toBeNull()
+        ->and(Expense::find($e2->id))->not->toBeNull()
+        ->and(Expense::find($theirs->id))->not->toBeNull();
+});

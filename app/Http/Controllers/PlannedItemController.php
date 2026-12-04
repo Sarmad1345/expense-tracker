@@ -134,6 +134,25 @@ class PlannedItemController extends Controller
         return back();
     }
 
+    public function moveOverdue(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'month' => ['nullable', 'date_format:Y-m'],
+        ]);
+
+        $today = Carbon::today();
+        $month = MonthSummary::parseMonth($data['month'] ?? null);
+        $start = $month->copy()->startOfMonth();
+        $targetDate = $month->isSameMonth($today) ? $today->toDateString() : $start->toDateString();
+
+        $request->user()->plannedItems()
+            ->where('status', PlannedItem::STATUS_PENDING)
+            ->where('due_date', '<', $start->toDateString())
+            ->update(['due_date' => $targetDate]);
+
+        return back();
+    }
+
     private function validated(Request $request): array
     {
         return $request->validate([

@@ -2,7 +2,7 @@
 import { Button } from '@/components/ui/button';
 import { formatDate, formatMoney } from '@/lib/money';
 import type { PlannedItem } from '@/types/finance';
-import { Check, Pencil, Trash2 } from 'lucide-vue-next';
+import { Check, Pencil, SlidersHorizontal, Trash2 } from 'lucide-vue-next';
 
 defineProps<{
     item: PlannedItem;
@@ -11,6 +11,7 @@ defineProps<{
 }>();
 
 defineEmits<{
+    (e: 'quickComplete'): void;
     (e: 'complete'): void;
     (e: 'edit'): void;
     (e: 'delete'): void;
@@ -31,9 +32,25 @@ defineEmits<{
         </div>
         <span class="shrink-0 font-semibold tabular-nums">{{ formatMoney(item.estimated_amount) }}</span>
         <div class="flex shrink-0 items-center gap-1">
-            <Button size="sm" variant="outline" class="h-8 px-2 sm:px-3" title="Mark done" @click="$emit('complete')">
+            <Button
+                size="sm"
+                variant="outline"
+                class="h-8 px-2 sm:px-3"
+                title="Mark paid as estimated today"
+                @click="$emit('quickComplete')"
+            >
                 <Check class="size-4" />
-                <span class="hidden sm:inline">Mark done</span>
+                <span class="hidden sm:inline">Paid</span>
+            </Button>
+            <Button
+                size="icon"
+                variant="ghost"
+                class="size-8"
+                title="Mark paid with custom amount or date"
+                aria-label="Custom payment"
+                @click="$emit('complete')"
+            >
+                <SlidersHorizontal class="size-4" />
             </Button>
             <Button size="icon" variant="ghost" class="size-8" title="Edit" @click="$emit('edit')">
                 <Pencil class="size-4" />

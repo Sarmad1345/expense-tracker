@@ -6,6 +6,7 @@ import TrendChart, { type TrendPoint } from '@/components/dashboard/TrendChart.v
 import ExpenseFormDialog from '@/components/finance/ExpenseFormDialog.vue';
 import CategoryPieChart from '@/components/reports/CategoryPieChart.vue';
 import { Button } from '@/components/ui/button';
+import { useExpenseActions } from '@/composables/useExpenseActions';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, formatMoney } from '@/lib/money';
 import { type BreadcrumbItem } from '@/types';
@@ -36,6 +37,18 @@ const props = defineProps<{
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Dashboard', href: '/dashboard' }];
 
 const showAdd = ref(false);
+const editingExpense = ref<Expense | null>(null);
+const { duplicateExpense, deleteExpense } = useExpenseActions();
+
+function openCreate() {
+    editingExpense.value = null;
+    showAdd.value = true;
+}
+
+function openEdit(expense: Expense) {
+    editingExpense.value = expense;
+    showAdd.value = true;
+}
 
 const todaySpent = computed(() => props.summary.today_spent ?? 0);
 const dailyLimit = computed(() => props.summary.daily_limit);
@@ -68,7 +81,7 @@ const budgetOverspent = computed(() => props.summary.spent > props.summary.total
                     <h1 class="text-xl font-semibold">{{ summary.label }}</h1>
                     <p class="text-sm text-muted-foreground">{{ summary.days_left }} day{{ summary.days_left === 1 ? '' : 's' }} left this month</p>
                 </div>
-                <Button @click="showAdd = true">
+                <Button @click="openCreate">
                     <Plus class="mr-1 h-4 w-4" />
                     Quick add expense
                 </Button>
@@ -121,6 +134,9 @@ const budgetOverspent = computed(() => props.summary.spent > props.summary.total
                         {{ formatMoney(summary.budget) }} budget
                         <span class="text-green-600 dark:text-green-400">+ {{ formatMoney(summary.added) }} added</span>
                         <span v-if="summary.udhaar"> · udhaar {{ summary.udhaar > 0 ? '+' : '-' }} {{ formatMoney(Math.abs(summary.udhaar)) }}</span>
+                        <span v-if="summary.savings_adjustment">
+                            · savings {{ summary.savings_adjustment > 0 ? '+' : '-' }} {{ formatMoney(Math.abs(summary.savings_adjustment)) }}
+                        </span>
                     </p>
                 </div>
 
@@ -196,7 +212,15 @@ const budgetOverspent = computed(() => props.summary.spent > props.summary.total
                         <span class="text-sm tabular-nums text-muted-foreground">{{ formatMoney(todayTotal) }}</span>
                     </div>
                     <ul v-if="today_expenses.length" class="mt-2 divide-y divide-border">
-                        <ExpenseRow v-for="expense in today_expenses" :key="expense.id" :expense="expense" />
+                        <ExpenseRow
+                            v-for="expense in today_expenses"
+                            :key="expense.id"
+                            :expense="expense"
+                            actions
+                            @edit="openEdit"
+                            @duplicate="duplicateExpense($event)"
+                            @delete="deleteExpense"
+                        />
                     </ul>
                     <p v-else class="mt-4 text-sm text-muted-foreground">Nothing spent today yet.</p>
                 </section>
@@ -208,7 +232,16 @@ const budgetOverspent = computed(() => props.summary.spent > props.summary.total
                         <Link href="/expenses" class="text-sm text-muted-foreground hover:text-foreground">View all</Link>
                     </div>
                     <ul v-if="recent_expenses.length" class="mt-2 divide-y divide-border">
-                        <ExpenseRow v-for="expense in recent_expenses" :key="expense.id" :expense="expense" show-date />
+                        <ExpenseRow
+                            v-for="expense in recent_expenses"
+                            :key="expense.id"
+                            :expense="expense"
+                            show-date
+                            actions
+                            @edit="openEdit"
+                            @duplicate="duplicateExpense($event)"
+                            @delete="deleteExpense"
+                        />
                     </ul>
                     <p v-else class="mt-4 text-sm text-muted-foreground">No expenses recorded yet.</p>
                 </section>
@@ -256,6 +289,6 @@ const budgetOverspent = computed(() => props.summary.spent > props.summary.total
             </div>
         </div>
 
-        <ExpenseFormDialog v-model:open="showAdd" :categories="categories" />
+        <ExpenseFormDialog v-model:open="showAdd" :categories="categories" :expense="editingExpense" />
     </AppLayout>
 </template>

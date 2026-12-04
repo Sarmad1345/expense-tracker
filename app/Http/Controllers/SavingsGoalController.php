@@ -58,6 +58,7 @@ class SavingsGoalController extends Controller
             'direction' => ['required', Rule::in(['add', 'withdraw'])],
             'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
             'date' => ['required', 'date'],
+            'affects_budget' => ['sometimes', 'boolean'],
         ]);
 
         $amount = (float) $data['amount'];
@@ -69,7 +70,11 @@ class SavingsGoalController extends Controller
             $amount = -$amount;
         }
 
-        $goal->entries()->create(['amount' => $amount, 'date' => $data['date']]);
+        $goal->entries()->create([
+            'amount' => $amount,
+            'date' => $data['date'],
+            'affects_budget' => $request->boolean('affects_budget'),
+        ]);
 
         return back();
     }

@@ -45,7 +45,7 @@ function submit() {
 
 const entryOpen = ref(false);
 const active = ref<SavingsGoal | null>(null);
-const entryForm = useForm({ direction: 'add' as 'add' | 'withdraw', amount: '' as string | number, date: today });
+const entryForm = useForm({ direction: 'add' as 'add' | 'withdraw', amount: '' as string | number, date: today, affects_budget: false });
 
 function openEntry(goal: SavingsGoal, direction: 'add' | 'withdraw') {
     active.value = goal;
@@ -53,6 +53,7 @@ function openEntry(goal: SavingsGoal, direction: 'add' | 'withdraw') {
     entryForm.direction = direction;
     entryForm.amount = '';
     entryForm.date = today;
+    entryForm.affects_budget = false;
     entryOpen.value = true;
 }
 
@@ -85,7 +86,9 @@ const percent = (g: SavingsGoal) => Math.min(100, Math.round((g.saved / g.target
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h1 class="text-xl font-semibold">Savings goals</h1>
-                    <p class="text-sm text-muted-foreground">Set a target and track what you put aside. It does not change your monthly budget.</p>
+                    <p class="text-sm text-muted-foreground">
+                        Set a target and track what you put aside. Optionally adjust your monthly budget per entry.
+                    </p>
                 </div>
                 <Button @click="openForm()"><Plus /> New goal</Button>
             </div>
@@ -121,7 +124,10 @@ const percent = (g: SavingsGoal) => Math.min(100, Math.round((g.saved / g.target
 
                     <ul v-if="g.entries.length" class="mt-2 max-h-32 space-y-1 overflow-y-auto border-t pt-2 text-xs text-muted-foreground">
                         <li v-for="e in g.entries" :key="e.id" class="flex items-center justify-between">
-                            <span>{{ formatDate(e.date) }}</span>
+                            <span class="flex items-center gap-1.5">
+                                <span>{{ formatDate(e.date) }}</span>
+                                <span v-if="e.affects_budget" class="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium">Budget</span>
+                            </span>
                             <span class="flex items-center gap-2">
                                 {{ e.amount > 0 ? '+' : '-' }} {{ formatMoney(Math.abs(e.amount)) }}
                                 <button type="button" aria-label="Delete entry" @click="removeEntry(g, e)"><X class="size-3" /></button>
@@ -186,6 +192,19 @@ const percent = (g: SavingsGoal) => Math.min(100, Math.round((g.saved / g.target
                         <Input id="entry-date" v-model="entryForm.date" type="date" required />
                         <InputError :message="entryForm.errors.date" />
                     </div>
+                    <label class="flex items-start gap-2.5 rounded-lg border p-3 text-sm">
+                        <input v-model="entryForm.affects_budget" type="checkbox" class="mt-0.5 size-4 rounded border-input" />
+                        <span>
+                            <span class="block font-medium">Adjust this month's available balance</span>
+                            <span class="block text-xs text-muted-foreground">
+                                {{
+                                    entryForm.direction === 'add'
+                                        ? "Reduces that month's remaining budget balance."
+                                        : "Adds back to that month's remaining budget balance."
+                                }}
+                            </span>
+                        </span>
+                    </label>
                     <DialogFooter class="gap-2">
                         <Button type="button" variant="secondary" @click="entryOpen = false">Cancel</Button>
                         <Button type="submit" :disabled="entryForm.processing">Save</Button>

@@ -3,10 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Expense;
-use App\Models\Tag;
 use App\Services\MonthSummary;
+use App\Services\QuickExpenseParser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -14,13 +15,16 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExpenseController extends Controller
 {
+    private const SORT_OPTIONS = ['date_desc', 'date_asc', 'amount_desc', 'amount_asc'];
+
     public function index(Request $request): Response
     {
         $user = $request->user();
         $month = MonthSummary::parseMonth($request->query('month'));
 
         $query = $this->filteredQuery($request, $user, $month);
-        $expenses = $query->with(['category', 'tags'])->orderByDesc('date')->orderByDesc('id')->get();
+        $this->applySort($query, $this->sortOption($request));
+        $expenses = $query->with(['category', 'tags'])->get();
 
         return Inertia::render('expenses/Index', [
             'expenses' => $expenses,
@@ -38,11 +42,9 @@ class ExpenseController extends Controller
         $user = $request->user();
         $month = MonthSummary::parseMonth($request->query('month'));
 
-        $expenses = $this->filteredQuery($request, $user, $month)
-            ->with(['category', 'tags'])
-            ->orderBy('date')
-            ->orderBy('id')
-            ->get();
+        $query = $this->filteredQuery($request, $user, $month)->with(['category', 'tags']);
+        $this->applySort($query, $request->query('sort') ? $this->sortOption($request) : 'date_asc');
+        $expenses = $query->get();
 
         $filename = 'expenses-'.$month->format('Y-m').'.csv';
 
@@ -81,7 +83,25 @@ class ExpenseController extends Controller
             'from' => $request->query('from') ?: null,
             'to' => $request->query('to') ?: null,
             'payment_method' => $request->query('payment_method') ?: null,
+            'sort' => $this->sortOption($request),
         ];
+    }
+
+    private function sortOption(Request $request): string
+    {
+        $sort = (string) $request->query('sort', 'date_desc');
+
+        return in_array($sort, self::SORT_OPTIONS, true) ? $sort : 'date_desc';
+    }
+
+    private function applySort($query, string $sort): void
+    {
+        match ($sort) {
+            'date_asc' => $query->orderBy('date')->orderBy('id'),
+            'amount_desc' => $query->orderByDesc('amount')->orderByDesc('date')->orderByDesc('id'),
+            'amount_asc' => $query->orderBy('amount')->orderByDesc('date')->orderByDesc('id'),
+            default => $query->orderByDesc('date')->orderByDesc('id'),
+        };
     }
 
     private function filteredQuery(Request $request, \App\Models\User $user, \Carbon\Carbon $month)
@@ -123,7 +143,12 @@ class ExpenseController extends Controller
 
         if ($filters['search']) {
             $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $filters['search']);
-            $query->whereRaw("note LIKE ? ESCAPE '\\'", ['%'.$escaped.'%']);
+            $pattern = '%'.$escaped.'%';
+            $query->where(function ($q) use ($pattern) {
+                $q->whereRaw("note LIKE ? ESCAPE '\\'", [$pattern])
+                    ->orWhereHas('category', fn ($cq) => $cq->whereRaw("name LIKE ? ESCAPE '\\'", [$pattern]))
+                    ->orWhereHas('tags', fn ($tq) => $tq->whereRaw("name LIKE ? ESCAPE '\\'", [$pattern]));
+            });
         }
 
         return $query;
@@ -136,7 +161,7 @@ class ExpenseController extends Controller
         unset($data['tags']);
 
         $expense = $request->user()->expenses()->create($data);
-        $expense->tags()->sync($this->tagIds($request->user(), $tags));
+        $expense->tags()->sync(QuickExpenseParser::syncTagIds($request->user(), $tags));
 
         return back();
     }
@@ -150,32 +175,94 @@ class ExpenseController extends Controller
         unset($data['tags']);
 
         $expense->update($data);
-        $expense->tags()->sync($this->tagIds($request->user(), $tags));
+        $expense->tags()->sync(QuickExpenseParser::syncTagIds($request->user(), $tags));
 
         return back();
-    }
-
-    /**
-     * @param  array<int, string>  $names
-     * @return array<int>
-     */
-    private function tagIds(\App\Models\User $user, array $names): array
-    {
-        $names = collect($names)
-            ->map(fn ($name) => trim((string) $name))
-            ->filter()
-            ->unique()
-            ->take(10);
-
-        return $names->map(fn (string $name) => Tag::firstOrCreate(
-            ['user_id' => $user->id, 'name' => $name],
-        )->id)->all();
     }
 
     public function destroy(Expense $expense): RedirectResponse
     {
         $this->ensureOwner($expense);
         $expense->delete();
+
+        return back();
+    }
+
+    public function duplicate(Request $request, Expense $expense): RedirectResponse
+    {
+        $this->ensureOwner($expense);
+
+        $data = $request->validate([
+            'date' => ['nullable', 'date'],
+        ]);
+
+        $copy = $request->user()->expenses()->create([
+            'category_id' => $expense->category_id,
+            'amount' => $expense->amount,
+            'date' => $data['date'] ?? Carbon::today()->toDateString(),
+            'note' => $expense->note,
+            'payment_method' => $expense->payment_method,
+        ]);
+
+        $tagIds = $expense->tags()->pluck('tags.id')->all();
+        if ($tagIds !== []) {
+            $copy->tags()->sync($tagIds);
+        }
+
+        return back();
+    }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $request->user()->expenses()->whereIn('id', $data['ids'])->delete();
+
+        return back();
+    }
+
+    public function bulkUpdate(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+
+        $data = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['integer'],
+            'set_category' => ['sometimes', 'boolean'],
+            'category_id' => [
+                'nullable', 'integer',
+                Rule::exists('categories', 'id')->where('user_id', $user->id),
+            ],
+            'payment_method' => ['nullable', Rule::in(Expense::PAYMENT_METHODS)],
+            'add_tags' => ['nullable', 'array', 'max:10'],
+            'add_tags.*' => ['string', 'max:50'],
+        ]);
+
+        $expenses = $user->expenses()->whereIn('id', $data['ids'])->get();
+        if ($expenses->isEmpty()) {
+            return back();
+        }
+
+        $updates = [];
+        if ($request->boolean('set_category')) {
+            $updates['category_id'] = $data['category_id'] ?? null;
+        }
+        if (! empty($data['payment_method'])) {
+            $updates['payment_method'] = $data['payment_method'];
+        }
+        if ($updates !== []) {
+            $user->expenses()->whereIn('id', $expenses->pluck('id'))->update($updates);
+        }
+
+        if (! empty($data['add_tags'])) {
+            $tagIds = QuickExpenseParser::syncTagIds($user, $data['add_tags']);
+            foreach ($expenses as $expense) {
+                $expense->tags()->syncWithoutDetaching($tagIds);
+            }
+        }
 
         return back();
     }

@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\Expense;
+use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
@@ -37,6 +39,7 @@ class QuickExpenseParser
 
         $daysAgo = 0;
         $method = 'cash';
+        $tags = [];
         $rest = [];
 
         foreach ($words as $word) {
@@ -46,6 +49,11 @@ class QuickExpenseParser
                 $daysAgo = self::DATE_WORDS[$lower];
             } elseif (in_array($lower, Expense::PAYMENT_METHODS, true) && $lower !== 'other') {
                 $method = $lower;
+            } elseif (preg_match('/^#([\p{L}\p{N}_-]{1,50})$/u', $word, $tagMatch)) {
+                $tagName = $tagMatch[1];
+                if (count($tags) < 10 && ! in_array(mb_strtolower($tagName), array_map('mb_strtolower', $tags), true)) {
+                    $tags[] = $tagName;
+                }
             } else {
                 $rest[] = $word;
             }
@@ -71,6 +79,25 @@ class QuickExpenseParser
             'category_id' => $categoryId,
             'note' => $note === '' ? null : mb_substr($note, 0, 255),
             'payment_method' => $method,
+            'tags' => $tags,
         ];
+    }
+
+    /**
+     * @param  array<int, string>  $names
+     * @return array<int>
+     */
+    public static function syncTagIds(User $user, array $names): array
+    {
+        return collect($names)
+            ->map(fn ($name) => trim((string) $name))
+            ->filter()
+            ->unique()
+            ->take(10)
+            ->map(fn (string $name) => Tag::firstOrCreate([
+                'user_id' => $user->id,
+                'name' => $name,
+            ])->id)
+            ->all();
     }
 }

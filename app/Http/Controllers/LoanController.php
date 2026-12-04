@@ -6,6 +6,7 @@ use App\Models\Loan;
 use App\Models\LoanPayment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -22,8 +23,33 @@ class LoanController extends Controller
             ->get()
             ->map(fn (Loan $loan) => $loan->toArray() + ['remaining' => $loan->remaining()]);
 
+        $today = Carbon::today()->toDateString();
+
+        $byPerson = $loans
+            ->where('remaining', '>', 0)
+            ->groupBy(fn (array $loan) => mb_strtolower(trim($loan['person'])))
+            ->map(function ($group) use ($today) {
+                $toReceive = round($group->where('type', 'given')->sum('remaining'), 2);
+                $toPay = round($group->where('type', 'taken')->sum('remaining'), 2);
+                $earliestDue = $group->pluck('due_date')->filter()->sort()->first();
+                $overdueCount = $group->filter(fn (array $loan) => ! empty($loan['due_date']) && $loan['due_date'] < $today)->count();
+
+                return [
+                    'person' => $group->first()['person'],
+                    'to_receive' => $toReceive,
+                    'to_pay' => $toPay,
+                    'net' => round($toReceive - $toPay, 2),
+                    'entries_count' => $group->count(),
+                    'overdue_count' => $overdueCount,
+                    'earliest_due' => $earliestDue,
+                ];
+            })
+            ->sortByDesc(fn (array $row) => abs($row['net']) ?: ($row['to_receive'] + $row['to_pay']))
+            ->values();
+
         return Inertia::render('loans/Index', [
             'loans' => $loans,
+            'by_person' => $byPerson,
             'totals' => [
                 'to_receive' => round($loans->where('type', 'given')->sum('remaining'), 2),
                 'to_pay' => round($loans->where('type', 'taken')->sum('remaining'), 2),

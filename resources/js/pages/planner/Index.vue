@@ -9,7 +9,7 @@ import { formatDate, formatMoney } from '@/lib/money';
 import type { BreadcrumbItem } from '@/types';
 import type { Category, MonthSummary, PlannedItem } from '@/types/finance';
 import { Head, Link, router } from '@inertiajs/vue3';
-import { AlertTriangle, CalendarClock, Plus, Repeat, Trash2, Undo2 } from 'lucide-vue-next';
+import { AlertTriangle, CalendarArrowUp, CalendarClock, Plus, Repeat, Trash2, Undo2 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
 const props = defineProps<{
@@ -72,6 +72,23 @@ function openEdit(item: PlannedItem) {
 function openComplete(item: PlannedItem) {
     completing.value = item;
     completeOpen.value = true;
+}
+function quickComplete(item: PlannedItem) {
+    let method = 'cash';
+    try {
+        const stored = localStorage.getItem('expense_last_payment_method');
+        if (stored) method = stored;
+    } catch {
+        // Ignore storage errors.
+    }
+    router.post(
+        route('planned-items.complete', { plannedItem: item.id }),
+        { amount: item.estimated_amount, date: props.today, payment_method: method },
+        { preserveScroll: true },
+    );
+}
+function moveOverdueToMonth() {
+    router.post(route('planned-items.move-overdue'), { month: props.month }, { preserveScroll: true });
 }
 function remove(item: PlannedItem) {
     const extra = item.status === 'done' ? ' The recorded expense will be kept.' : '';
@@ -152,9 +169,14 @@ function difference(item: PlannedItem): number | null {
 
             <!-- Overdue from earlier months -->
             <section v-if="isCurrentMonth && overdue.length" class="space-y-2">
-                <div class="flex items-baseline justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="font-semibold text-red-600 dark:text-red-400">Overdue</h2>
-                    <span class="text-sm text-muted-foreground">{{ formatMoney(overdueTotal) }} · not counted above</span>
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm text-muted-foreground">{{ formatMoney(overdueTotal) }} · not counted above</span>
+                        <Button size="sm" variant="outline" class="h-7 text-xs" @click="moveOverdueToMonth">
+                            <CalendarArrowUp class="mr-1 size-3.5" /> Move to today
+                        </Button>
+                    </div>
                 </div>
                 <ul class="divide-y rounded-xl border border-red-200 bg-card dark:border-red-900">
                     <PlannedItemRow
@@ -162,6 +184,7 @@ function difference(item: PlannedItem): number | null {
                         :key="item.id"
                         :item="item"
                         overdue
+                        @quick-complete="quickComplete(item)"
                         @complete="openComplete(item)"
                         @edit="openEdit(item)"
                         @delete="remove(item)"
@@ -191,6 +214,7 @@ function difference(item: PlannedItem): number | null {
                             v-for="item in group.items"
                             :key="item.id"
                             :item="item"
+                            @quick-complete="quickComplete(item)"
                             @complete="openComplete(item)"
                             @edit="openEdit(item)"
                             @delete="remove(item)"

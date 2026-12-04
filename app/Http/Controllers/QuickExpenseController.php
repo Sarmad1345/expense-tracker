@@ -22,7 +22,13 @@ class QuickExpenseController extends Controller
             ]);
         }
 
+        $tags = $attributes['tags'] ?? [];
+        unset($attributes['tags']);
+
         $expense = $user->expenses()->create($attributes);
+        if ($tags !== []) {
+            $expense->tags()->sync(QuickExpenseParser::syncTagIds($user, $tags));
+        }
 
         $summary = collect([
             'Rs '.number_format($expense->amount, fmod($expense->amount, 1) ? 2 : 0),

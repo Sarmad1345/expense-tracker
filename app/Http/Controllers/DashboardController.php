@@ -45,13 +45,13 @@ class DashboardController extends Controller
             'alerts' => BudgetAlerts::for($user, $summary),
             'categories' => $user->categories()->orderBy('name')->get(),
             'recent_expenses' => $user->expenses()
-                ->with('category')
+                ->with(['category', 'tags'])
                 ->orderByDesc('date')
                 ->orderByDesc('id')
                 ->limit(8)
                 ->get(),
             'today_expenses' => $user->expenses()
-                ->with('category')
+                ->with(['category', 'tags'])
                 ->whereDate('date', $today->toDateString())
                 ->orderByDesc('id')
                 ->get(),

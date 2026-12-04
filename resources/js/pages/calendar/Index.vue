@@ -3,6 +3,7 @@ import ExpenseRow from '@/components/dashboard/ExpenseRow.vue';
 import ExpenseFormDialog from '@/components/finance/ExpenseFormDialog.vue';
 import MonthSwitcher from '@/components/finance/MonthSwitcher.vue';
 import { Button } from '@/components/ui/button';
+import { useExpenseActions } from '@/composables/useExpenseActions';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, formatMoney, todayString } from '@/lib/money';
 import { type BreadcrumbItem } from '@/types';
@@ -77,6 +78,18 @@ const selectedPlanned = computed(() => props.planned_items.filter((p) => p.due_d
 const selectedTotals = computed(() => (selectedDate.value ? props.days[selectedDate.value] : null));
 
 const showAdd = ref(false);
+const editingExpense = ref<Expense | null>(null);
+const { duplicateExpense, deleteExpense } = useExpenseActions();
+
+function openCreate() {
+    editingExpense.value = null;
+    showAdd.value = true;
+}
+
+function openEdit(expense: Expense) {
+    editingExpense.value = expense;
+    showAdd.value = true;
+}
 
 function selectDay(date: string) {
     selectedDate.value = selectedDate.value === date ? null : date;
@@ -190,7 +203,7 @@ function compact(value: number): string {
                             </button>
                         </div>
 
-                        <Button class="mt-3 w-full" size="sm" @click="showAdd = true">
+                        <Button class="mt-3 w-full" size="sm" @click="openCreate">
                             <Plus class="mr-1 h-4 w-4" />
                             Add expense for this day
                         </Button>
@@ -198,7 +211,15 @@ function compact(value: number): string {
                         <div class="mt-4">
                             <h3 class="text-xs font-medium uppercase text-muted-foreground">Expenses ({{ selectedExpenses.length }})</h3>
                             <ul v-if="selectedExpenses.length" class="divide-y divide-border">
-                                <ExpenseRow v-for="expense in selectedExpenses" :key="expense.id" :expense="expense" />
+                                <ExpenseRow
+                                    v-for="expense in selectedExpenses"
+                                    :key="expense.id"
+                                    :expense="expense"
+                                    actions
+                                    @edit="openEdit"
+                                    @duplicate="duplicateExpense($event)"
+                                    @delete="deleteExpense"
+                                />
                             </ul>
                             <p v-else class="mt-1 text-sm text-muted-foreground">No expenses.</p>
                         </div>
@@ -246,6 +267,11 @@ function compact(value: number): string {
             </div>
         </div>
 
-        <ExpenseFormDialog v-model:open="showAdd" :categories="categories" :default-date="selectedDate ?? undefined" />
+        <ExpenseFormDialog
+            v-model:open="showAdd"
+            :categories="categories"
+            :expense="editingExpense"
+            :default-date="selectedDate ?? undefined"
+        />
     </AppLayout>
 </template>

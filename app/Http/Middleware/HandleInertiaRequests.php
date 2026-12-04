@@ -45,6 +45,15 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'flash' => [
+                'quick_added' => fn () => $request->session()->get('quick_added'),
+            ],
+            'quick_categories' => fn () => $request->user()
+                ? $request->user()->categories()->orderBy('name')->get(['id', 'name', 'color'])
+                : [],
+            'quick_tags' => fn () => $request->user()
+                ? $request->user()->tags()->orderBy('name')->get(['id', 'name'])
+                : [],
             'chat_enabled' => \App\Services\ExpenseChat::providers() !== [],
             'chat_models' => fn () => $request->user() ? \App\Services\ExpenseChat::choices() : [],
             'chat_quota' => fn () => $request->user() ? \App\Http\Controllers\ChatController::quota($request->user()->id) : null,

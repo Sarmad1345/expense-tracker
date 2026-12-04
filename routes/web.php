@@ -11,6 +11,7 @@ use App\Http\Controllers\LoanController;
 use App\Http\Controllers\PlannedItemController;
 use App\Http\Controllers\QuickExpenseController;
 use App\Http\Controllers\RecurringExpenseController;
+use App\Http\Controllers\RecurringIncomeController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SavingsGoalController;
 use Illuminate\Support\Facades\Route;
@@ -29,7 +30,13 @@ Route::middleware(['auth', 'verified', 'recurring'])->group(function () {
     Route::put('budget', [BudgetController::class, 'update'])->name('budget.update');
 
     Route::resource('incomes', IncomeController::class)->only(['store', 'update', 'destroy']);
+    Route::resource('recurring-incomes', RecurringIncomeController::class)
+        ->only(['store', 'update', 'destroy'])
+        ->parameters(['recurring-incomes' => 'recurringIncome']);
     Route::resource('expenses', ExpenseController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::post('expenses/{expense}/duplicate', [ExpenseController::class, 'duplicate'])->name('expenses.duplicate');
+    Route::post('expenses-bulk-destroy', [ExpenseController::class, 'bulkDestroy'])->name('expenses.bulk-destroy');
+    Route::post('expenses-bulk-update', [ExpenseController::class, 'bulkUpdate'])->name('expenses.bulk-update');
     Route::get('expenses-export', [ExpenseController::class, 'export'])->name('expenses.export');
     Route::post('expenses-quick', [QuickExpenseController::class, 'store'])->name('expenses.quick');
     Route::resource('categories', CategoryController::class)->only(['index', 'store', 'update', 'destroy']);
@@ -52,10 +59,16 @@ Route::middleware(['auth', 'verified', 'recurring'])->group(function () {
         ->parameters(['planned-items' => 'plannedItem']);
     Route::post('planned-items/{plannedItem}/complete', [PlannedItemController::class, 'complete'])
         ->name('planned-items.complete');
+    Route::post('planned-items-move-overdue', [PlannedItemController::class, 'moveOverdue'])
+        ->name('planned-items.move-overdue');
 
     Route::resource('recurring', RecurringExpenseController::class)
         ->only(['index', 'store', 'update', 'destroy'])
         ->parameters(['recurring' => 'recurringExpense']);
+    Route::post('recurring/{recurringExpense}/log-now', [RecurringExpenseController::class, 'logNow'])
+        ->name('recurring.log-now');
+    Route::post('recurring/{recurringExpense}/skip-next', [RecurringExpenseController::class, 'skipNext'])
+        ->name('recurring.skip-next');
 
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
     Route::get('reports/pdf', [ReportController::class, 'pdf'])->name('reports.pdf');

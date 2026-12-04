@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
+import { Button } from '@/components/ui/button';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import ThemeToggle from '@/components/ThemeToggle.vue';
+import { useQuickAddDialog } from '@/composables/useQuickAddDialog';
 import type { BreadcrumbItemType } from '@/types';
+import { Zap } from 'lucide-vue-next';
 
 defineProps<{
     breadcrumbs?: BreadcrumbItemType[];
 }>();
+
+const { openQuickAdd } = useQuickAddDialog();
 </script>
 
 <template>
@@ -35,6 +40,13 @@ defineProps<{
                 </Breadcrumb>
             </template>
         </div>
-        <ThemeToggle />
+        <div class="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" class="hidden gap-1.5 md:inline-flex" @click="openQuickAdd('quick')">
+                <Zap class="size-3.5" />
+                <span>Quick add</span>
+                <kbd class="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">Ctrl+K</kbd>
+            </Button>
+            <ThemeToggle />
+        </div>
     </header>
 </template>

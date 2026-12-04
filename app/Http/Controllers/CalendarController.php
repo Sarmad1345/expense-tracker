@@ -18,7 +18,7 @@ class CalendarController extends Controller
         $range = [$start->toDateString(), $end->toDateString()];
 
         $expenses = $user->expenses()
-            ->with('category')
+            ->with(['category', 'tags'])
             ->whereBetween('date', $range)
             ->orderBy('date')
             ->orderBy('id')

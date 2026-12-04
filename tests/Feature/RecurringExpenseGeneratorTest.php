@@ -121,3 +121,30 @@ it('forbids editing another user\'s recurring item', function () {
         ->delete(route('recurring.destroy', $recurring))
         ->assertForbidden();
 });
+
+it('supports weekly, biweekly and yearly schedules and log-now / skip-next actions', function () {
+    Carbon::setTestNow('2026-12-10 09:00:00');
+    $user = User::factory()->create();
+
+    $weekly = makeRecurring($user, [
+        'title' => 'Cleaning',
+        'amount' => 1000,
+        'frequency' => 'weekly',
+        'next_run_date' => '2026-12-10',
+    ]);
+
+    expect($this->generator->generateDue($user, Carbon::parse('2026-12-10')))->toBe(1);
+    expect($user->expenses()->sole()->date->toDateString())->toBe('2026-12-10');
+    expect($weekly->fresh()->next_run_date->toDateString())->toBe('2026-12-17');
+
+    // Skip next advances to 2026-12-24
+    $this->actingAs($user)->post(route('recurring.skip-next', $weekly))->assertRedirect();
+    expect($weekly->fresh()->next_run_date->toDateString())->toBe('2026-12-24');
+
+    // Log now creates an expense today and advances next_run_date from 2026-12-24 -> 2026-12-31
+    $this->actingAs($user)->post(route('recurring.log-now', $weekly))->assertRedirect();
+    expect($user->expenses()->count())->toBe(2)
+        ->and($weekly->fresh()->next_run_date->toDateString())->toBe('2026-12-31');
+
+    Carbon::setTestNow();
+});

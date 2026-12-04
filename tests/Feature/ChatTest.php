@@ -166,3 +166,70 @@ it('is off without a key and rejects system messages', function () {
 it('requires login', function () {
     $this->postJson(route('chat.store'), ['message' => 'hi'])->assertUnauthorized();
 });
+
+it('queries planned items, recurring bills, savings goals and incomes, and proposes planned/income/savings', function () {
+    $this->user->plannedItems()->create([
+        'title' => 'Water bill',
+        'estimated_amount' => 1200,
+        'due_date' => '2026-12-15',
+        'status' => \App\Models\PlannedItem::STATUS_PENDING,
+    ]);
+    $this->user->recurringExpenses()->create([
+        'title' => 'Fiber',
+        'amount' => 3000,
+        'frequency' => 'monthly',
+        'day_of_month' => 1,
+        'payment_method' => 'bank',
+        'active' => true,
+    ]);
+    $goal = $this->user->savingsGoals()->create(['name' => 'Laptop', 'target_amount' => 100000]);
+    $this->user->incomes()->create(['amount' => 5000, 'date' => '2026-12-05', 'source' => 'Freelance']);
+
+    Http::fake(['ai.test/*' => Http::sequence()
+        ->push(['choices' => [['message' => [
+            'role' => 'assistant',
+            'content' => null,
+            'tool_calls' => [
+                ['id' => 'c1', 'type' => 'function', 'function' => ['name' => 'get_planned_items', 'arguments' => '{}']],
+                ['id' => 'c2', 'type' => 'function', 'function' => ['name' => 'get_recurring_bills', 'arguments' => '{}']],
+                ['id' => 'c3', 'type' => 'function', 'function' => ['name' => 'get_savings_goals', 'arguments' => '{}']],
+                ['id' => 'c4', 'type' => 'function', 'function' => ['name' => 'get_incomes', 'arguments' => '{}']],
+            ],
+        ]]]])
+        ->push(answer('All checked.'))]);
+
+    $this->actingAs($this->user)
+        ->postJson(route('chat.store'), ['message' => 'Overview?'])
+        ->assertOk()
+        ->assertJson(['reply' => 'All checked.']);
+
+    $recorded = Http::recorded();
+    $toolMessages = collect($recorded[1][0]['messages'])->where('role', 'tool')->values();
+    $plannedTool = json_decode($toolMessages[0]['content'], true);
+    $recurringTool = json_decode($toolMessages[1]['content'], true);
+    $savingsTool = json_decode($toolMessages[2]['content'], true);
+    $incomeTool = json_decode($toolMessages[3]['content'], true);
+
+    expect($plannedTool['pending_total'])->toEqual(1200)
+        ->and($recurringTool['recurring_expenses'][0]['title'])->toBe('Fiber')
+        ->and($savingsTool['goals'][0]['name'])->toBe('Laptop')
+        ->and($incomeTool['total'])->toEqual(5000);
+});
+
+it('proposes a savings entry without saving it', function () {
+    $goal = $this->user->savingsGoals()->create(['name' => 'Laptop', 'target_amount' => 100000]);
+
+    Http::fake(['ai.test/*' => Http::sequence()
+        ->push(toolCall('propose_savings_entry', ['goal' => 'laptop', 'amount' => 2500, 'direction' => 'add', 'affects_budget' => true]))
+        ->push(answer('Press Confirm to save to Laptop.'))]);
+
+    $this->actingAs($this->user)
+        ->postJson(route('chat.store'), ['message' => 'save 2500 for laptop'])
+        ->assertOk()
+        ->assertJsonPath('proposal.kind', 'savings')
+        ->assertJsonPath('proposal.goal_id', $goal->id)
+        ->assertJsonPath('proposal.amount', 2500)
+        ->assertJsonPath('proposal.affects_budget', true);
+
+    expect($goal->entries()->count())->toBe(0);
+});

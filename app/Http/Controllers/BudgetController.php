@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\MonthSummary;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -15,6 +16,7 @@ class BudgetController extends Controller
         $user = $request->user();
         $month = MonthSummary::parseMonth($request->query('month'));
         $previous = $month->copy()->subMonthNoOverflow();
+        $previousSummary = MonthSummary::for($user, $previous);
 
         $budget = (float) ($user->budgets()
             ->where('year', $month->year)
@@ -30,10 +32,17 @@ class BudgetController extends Controller
             'month' => $month->format('Y-m'),
             'budget' => $budget,
             'previous_budget' => $previousBudget !== null && (float) $previousBudget > 0 ? (float) $previousBudget : null,
+            'previous_remaining' => round((float) $previousSummary['remaining'], 2),
+            'current_month' => Carbon::today()->format('Y-m'),
             'incomes' => $user->incomes()
                 ->whereBetween('date', [$month->copy()->startOfMonth()->toDateString(), $month->copy()->endOfMonth()->toDateString()])
                 ->orderByDesc('date')
                 ->orderByDesc('id')
+                ->get(),
+            'recurring_incomes' => $user->recurringIncomes()
+                ->orderByDesc('active')
+                ->orderBy('day_of_month')
+                ->orderBy('source')
                 ->get(),
             'summary' => MonthSummary::for($user, $month),
         ]);

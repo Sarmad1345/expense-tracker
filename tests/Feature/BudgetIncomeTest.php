@@ -170,3 +170,31 @@ it('forbids updating or deleting another user\'s income', function () {
 
     expect($income->fresh()->amount)->toEqual(10);
 });
+
+it('exposes previous_remaining for carry-forward and generates recurring incomes', function () {
+    \Illuminate\Support\Carbon::setTestNow('2026-12-10 09:00:00');
+    Budget::factory()->for($this->user)->forMonth('2026-11')->create(['amount' => 10000]);
+    \App\Models\Expense::factory()->for($this->user)->create(['amount' => 3500, 'date' => '2026-11-15']);
+
+    $this->actingAs($this->user)
+        ->post(route('recurring-incomes.store'), [
+            'source' => 'Salary',
+            'amount' => 50000,
+            'day_of_month' => 5,
+            'active' => true,
+            'include_this_month' => true,
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    expect($this->user->incomes()->where('source', 'Salary')->sole()->amount)->toEqual(50000);
+
+    $this->actingAs($this->user)
+        ->get(route('budget.index', ['month' => '2026-12']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('previous_remaining', 6500)
+            ->has('recurring_incomes', 1));
+
+    \Illuminate\Support\Carbon::setTestNow();
+});

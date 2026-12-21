@@ -1,13 +1,6 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface Props {
     open: boolean;
@@ -41,20 +34,10 @@ const emit = defineEmits<{
                 <DialogDescription>{{ description }}</DialogDescription>
             </DialogHeader>
             <DialogFooter class="gap-2 sm:gap-0">
-                <Button
-                    type="button"
-                    variant="outline"
-                    :disabled="processing"
-                    @click="emit('update:open', false)"
-                >
+                <Button type="button" variant="outline" :disabled="processing" @click="emit('update:open', false)">
                     {{ cancelLabel }}
                 </Button>
-                <Button
-                    type="button"
-                    :variant="destructive ? 'destructive' : 'default'"
-                    :disabled="processing"
-                    @click="emit('confirm')"
-                >
+                <Button type="button" :variant="destructive ? 'destructive' : 'default'" :disabled="processing" @click="emit('confirm')">
                     {{ confirmLabel }}
                 </Button>
             </DialogFooter>

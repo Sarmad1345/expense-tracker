@@ -38,27 +38,15 @@ withDefaults(defineProps<Props>(), {
                 </tr>
             </thead>
             <tbody class="divide-y divide-border">
-                <tr
-                    v-for="(row, index) in rows"
-                    :key="row[rowKey] ?? index"
-                    class="transition-colors hover:bg-muted/30"
-                >
-                    <td
-                        v-for="column in columns"
-                        :key="column.key"
-                        class="px-4 py-3 align-middle text-foreground"
-                        :class="column.class"
-                    >
+                <tr v-for="(row, index) in rows" :key="row[rowKey] ?? index" class="transition-colors hover:bg-muted/30">
+                    <td v-for="column in columns" :key="column.key" class="px-4 py-3 align-middle text-foreground" :class="column.class">
                         <slot :name="`cell-${column.key}`" :row="row" :value="row[column.key]">
                             {{ row[column.key] ?? '—' }}
                         </slot>
                     </td>
                 </tr>
                 <tr v-if="rows.length === 0">
-                    <td
-                        :colspan="columns.length"
-                        class="px-4 py-8 text-center text-sm text-muted-foreground"
-                    >
+                    <td :colspan="columns.length" class="px-4 py-8 text-center text-sm text-muted-foreground">
                         <slot name="empty">
                             {{ emptyText }}
                         </slot>

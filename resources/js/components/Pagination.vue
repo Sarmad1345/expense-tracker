@@ -16,26 +16,19 @@ const props = defineProps<Props>();
 const hasPages = computed(() => props.links.length > 3);
 
 function formatLabel(label: string): string {
-    return label.replace(/&laquo;/g, '«').replace(/&raquo;/g, '»').trim();
+    return label
+        .replace(/&laquo;/g, '«')
+        .replace(/&raquo;/g, '»')
+        .trim();
 }
 </script>
 
 <template>
-    <div
-        v-if="hasPages"
-        class="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 sm:flex-row"
-    >
-        <p v-if="total !== undefined && total !== null" class="text-xs text-muted-foreground">
-            Showing {{ from ?? 0 }}–{{ to ?? 0 }} of {{ total }}
-        </p>
+    <div v-if="hasPages" class="flex flex-col items-center justify-between gap-3 border-t border-border pt-4 sm:flex-row">
+        <p v-if="total !== undefined && total !== null" class="text-xs text-muted-foreground">Showing {{ from ?? 0 }}–{{ to ?? 0 }} of {{ total }}</p>
         <nav aria-label="Pagination" class="flex flex-wrap items-center gap-1">
             <template v-for="(link, index) in links" :key="`${index}-${link.label}`">
-                <Button
-                    v-if="link.url"
-                    as-child
-                    size="sm"
-                    :variant="link.active ? 'default' : 'outline'"
-                >
+                <Button v-if="link.url" as-child size="sm" :variant="link.active ? 'default' : 'outline'">
                     <Link :href="link.url" preserve-scroll>
                         {{ formatLabel(link.label) }}
                     </Link>

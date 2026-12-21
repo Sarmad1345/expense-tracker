@@ -1,15 +1,19 @@
 <script setup lang="ts">
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import ExpenseFormDialog from '@/components/finance/ExpenseFormDialog.vue';
 import MonthSwitcher from '@/components/finance/MonthSwitcher.vue';
+import StatCard from '@/components/StatCard.vue';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { useExpenseActions } from '@/composables/useExpenseActions';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, formatMoney, todayString } from '@/lib/money';
+import ExpenseBulkBar from '@/pages/expenses/components/ExpenseBulkBar.vue';
+import ExpenseFilters from '@/pages/expenses/components/ExpenseFilters.vue';
+import ExpenseSectionList, { type ExpenseSection } from '@/pages/expenses/components/ExpenseSectionList.vue';
 import { type BreadcrumbItem } from '@/types';
-import { PAYMENT_METHODS, type Category, type Expense, type MonthSummary, type Tag } from '@/types/finance';
+import { type Category, type Expense, type MonthSummary, type Tag } from '@/types/finance';
 import { Head, router } from '@inertiajs/vue3';
-import { Copy, Download, Pencil, Plus, Repeat, Search, Trash2, X } from 'lucide-vue-next';
+import { Download, Plus } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 
 interface Filters {
@@ -35,7 +39,7 @@ const props = defineProps<{
 }>();
 
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Expenses', href: '/expenses' }];
-const { duplicateExpense, deleteExpense } = useExpenseActions();
+const { duplicateExpense } = useExpenseActions();
 
 const categoryFilter = ref<string>(props.filters.category_id ?? '');
 const tagFilter = ref<string>(props.filters.tag_id ?? '');
@@ -85,12 +89,12 @@ function applyFilters() {
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 watch(search, () => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(applyFilters, 350);
+    searchTimer = setTimeout(applyFilters, 300);
 });
 let amountTimer: ReturnType<typeof setTimeout> | undefined;
 watch([minAmount, maxAmount], () => {
     clearTimeout(amountTimer);
-    amountTimer = setTimeout(applyFilters, 350);
+    amountTimer = setTimeout(applyFilters, 300);
 });
 watch([categoryFilter, tagFilter, fromDate, toDate, paymentMethodFilter, sort], applyFilters);
 
@@ -112,7 +116,7 @@ function exportCsv() {
 
 const isDateSorted = computed(() => sort.value === 'date_desc' || sort.value === 'date_asc');
 
-const sections = computed(() => {
+const sections = computed<ExpenseSection[]>(() => {
     if (!isDateSorted.value) {
         return [
             {
@@ -125,7 +129,7 @@ const sections = computed(() => {
         ];
     }
 
-    const map = new Map<string, { key: string; title: string; total: number; items: Expense[]; showDate: boolean }>();
+    const map = new Map<string, ExpenseSection>();
     for (const e of props.expenses) {
         let g = map.get(e.date);
         if (!g) {
@@ -154,34 +158,13 @@ watch(
 const allSelected = computed(() => props.expenses.length > 0 && selectedIds.value.length === props.expenses.length);
 
 function toggleSelectAll() {
-    if (allSelected.value) {
-        selectedIds.value = [];
-    } else {
-        selectedIds.value = props.expenses.map((e) => e.id);
-    }
+    selectedIds.value = allSelected.value ? [] : props.expenses.map((e) => e.id);
 }
 
 function toggleSelect(id: number) {
-    if (selectedIds.value.includes(id)) {
-        selectedIds.value = selectedIds.value.filter((item) => item !== id);
-    } else {
-        selectedIds.value = [...selectedIds.value, id];
-    }
-}
-
-function bulkDelete() {
-    if (!selectedIds.value.length) return;
-    if (!confirm(`Delete ${selectedIds.value.length} selected expense(s)?`)) return;
-    bulkBusy.value = true;
-    router.post(
-        route('expenses.bulk-destroy'),
-        { ids: selectedIds.value },
-        {
-            preserveScroll: true,
-            onSuccess: () => (selectedIds.value = []),
-            onFinish: () => (bulkBusy.value = false),
-        },
-    );
+    selectedIds.value = selectedIds.value.includes(id)
+        ? selectedIds.value.filter((item) => item !== id)
+        : [...selectedIds.value, id];
 }
 
 function applyBulkCategory() {
@@ -230,13 +213,53 @@ function applyBulkTag() {
     );
 }
 
+// ConfirmDialog state (replaces browser confirm)
+const expenseToDelete = ref<Expense | null>(null);
+const deleteBusy = ref(false);
+const bulkDeleteOpen = ref(false);
+
+const singleDeleteDescription = computed(() => {
+    if (!expenseToDelete.value) return '';
+    const label = expenseToDelete.value.note ? `"${expenseToDelete.value.note}"` : 'this expense';
+    return `Delete ${label} of ${formatMoney(expenseToDelete.value.amount)}? This action cannot be undone.`;
+});
+
+function requestDelete(expense: Expense) {
+    expenseToDelete.value = expense;
+}
+
+function confirmSingleDelete() {
+    if (!expenseToDelete.value) return;
+    deleteBusy.value = true;
+    router.delete(route('expenses.destroy', { expense: expenseToDelete.value.id }), {
+        preserveScroll: true,
+        onSuccess: () => (expenseToDelete.value = null),
+        onFinish: () => (deleteBusy.value = false),
+    });
+}
+
+function confirmBulkDelete() {
+    if (!selectedIds.value.length) return;
+    bulkBusy.value = true;
+    router.post(
+        route('expenses.bulk-destroy'),
+        { ids: selectedIds.value },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                selectedIds.value = [];
+                bulkDeleteOpen.value = false;
+            },
+            onFinish: () => (bulkBusy.value = false),
+        },
+    );
+}
+
 // New expenses default to today, or the 1st of the viewed month when browsing another month.
 const defaultDate = computed(() => {
     const today = todayString();
     return today.startsWith(props.month) ? today : `${props.month}-01`;
 });
-
-const methodLabel = (value: string) => PAYMENT_METHODS.find((m) => m.value === value)?.label ?? value;
 
 const dialogOpen = ref(false);
 const editing = ref<Expense | null>(null);
@@ -245,13 +268,11 @@ function openCreate() {
     editing.value = null;
     dialogOpen.value = true;
 }
+
 function openEdit(expense: Expense) {
     editing.value = expense;
     dialogOpen.value = true;
 }
-
-const selectClass =
-    'h-10 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 </script>
 
 <template>
@@ -267,101 +288,51 @@ const selectClass =
                 </div>
             </div>
 
-            <!-- Summary strip -->
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <div class="rounded-xl border border-sidebar-border/70 bg-card p-4 dark:border-sidebar-border">
-                    <div class="text-xs text-muted-foreground">Spent this month</div>
-                    <div class="mt-1 text-lg font-semibold">{{ formatMoney(summary.spent) }}</div>
-                </div>
-                <div class="rounded-xl border border-sidebar-border/70 bg-card p-4 dark:border-sidebar-border">
-                    <div class="text-xs text-muted-foreground">Remaining</div>
-                    <div
-                        class="mt-1 text-lg font-semibold"
-                        :class="summary.remaining < 0 ? 'text-red-600 dark:text-red-400' : 'text-green-600 dark:text-green-400'"
-                    >
-                        {{ formatMoney(summary.remaining) }}
-                    </div>
-                </div>
-                <div class="rounded-xl border border-sidebar-border/70 bg-card p-4 dark:border-sidebar-border">
-                    <div class="text-xs text-muted-foreground">Available</div>
-                    <div class="mt-1 text-lg font-semibold">{{ formatMoney(summary.total_available) }}</div>
-                </div>
-                <div class="rounded-xl border border-sidebar-border/70 bg-card p-4 dark:border-sidebar-border">
-                    <div class="text-xs text-muted-foreground">{{ hasFilters ? 'Filtered total' : 'Entries' }}</div>
-                    <div class="mt-1 text-lg font-semibold">{{ hasFilters ? formatMoney(total) : expenses.length }}</div>
-                </div>
+                <StatCard label="Spent this month" :value="formatMoney(summary.spent)" />
+                <StatCard
+                    label="Remaining"
+                    :value="formatMoney(summary.remaining)"
+                    :tone="summary.remaining < 0 ? 'negative' : 'positive'"
+                />
+                <StatCard label="Available" :value="formatMoney(summary.total_available)" />
+                <StatCard
+                    :label="hasFilters ? 'Filtered total' : 'Entries'"
+                    :value="hasFilters ? formatMoney(total) : expenses.length"
+                />
             </div>
 
-            <!-- Filters -->
-            <div class="flex flex-col gap-2">
-                <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-                    <select v-model="categoryFilter" :class="selectClass" class="sm:w-44" aria-label="Filter by category">
-                        <option value="">All categories</option>
-                        <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
-                        <option value="none">Uncategorized</option>
-                    </select>
-                    <select v-model="tagFilter" :class="selectClass" class="sm:w-36" aria-label="Filter by tag">
-                        <option value="">All tags</option>
-                        <option v-for="t in tags" :key="t.id" :value="String(t.id)">{{ t.name }}</option>
-                    </select>
-                    <select v-model="paymentMethodFilter" :class="selectClass" class="sm:w-40" aria-label="Filter by payment method">
-                        <option value="">All payment methods</option>
-                        <option v-for="m in PAYMENT_METHODS" :key="m.value" :value="m.value">{{ m.label }}</option>
-                    </select>
-                    <select v-model="sort" :class="selectClass" class="sm:w-40" aria-label="Sort expenses">
-                        <option value="date_desc">Newest first</option>
-                        <option value="date_asc">Oldest first</option>
-                        <option value="amount_desc">Highest amount</option>
-                        <option value="amount_asc">Lowest amount</option>
-                    </select>
-                    <div class="relative flex-1">
-                        <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                        <Input v-model="search" placeholder="Search notes, categories, tags..." class="pl-9" />
-                    </div>
-                    <Button v-if="hasFilters" variant="ghost" size="sm" @click="clearFilters"><X /> Clear</Button>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <Input v-model="fromDate" type="date" class="w-auto" aria-label="From date" />
-                    <span class="text-sm text-muted-foreground">to</span>
-                    <Input v-model="toDate" type="date" class="w-auto" aria-label="To date" />
-                    <Input v-model="minAmount" type="number" inputmode="decimal" placeholder="Min amount" class="w-32" aria-label="Minimum amount" />
-                    <Input v-model="maxAmount" type="number" inputmode="decimal" placeholder="Max amount" class="w-32" aria-label="Maximum amount" />
-                </div>
-            </div>
+            <ExpenseFilters
+                v-model:category-filter="categoryFilter"
+                v-model:tag-filter="tagFilter"
+                v-model:payment-method-filter="paymentMethodFilter"
+                v-model:sort="sort"
+                v-model:search="search"
+                v-model:from-date="fromDate"
+                v-model:to-date="toDate"
+                v-model:min-amount="minAmount"
+                v-model:max-amount="maxAmount"
+                :categories="categories"
+                :tags="tags"
+                :has-filters="hasFilters"
+                @clear="clearFilters"
+            />
 
-            <!-- Bulk toolbar -->
-            <div v-if="expenses.length" class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sidebar-border/70 bg-card px-4 py-2.5 text-sm dark:border-sidebar-border">
-                <label class="flex cursor-pointer items-center gap-2 font-medium">
-                    <input type="checkbox" :checked="allSelected" class="size-4 rounded border-input" @change="toggleSelectAll" />
-                    <span>{{ selectedIds.length ? `${selectedIds.length} selected` : `Select all (${expenses.length})` }}</span>
-                </label>
+            <ExpenseBulkBar
+                v-if="expenses.length"
+                v-model:bulk-category="bulkCategory"
+                v-model:bulk-tag="bulkTag"
+                :categories="categories"
+                :total-count="expenses.length"
+                :selected-count="selectedIds.length"
+                :all-selected="allSelected"
+                :busy="bulkBusy"
+                @toggle-all="toggleSelectAll"
+                @apply-category="applyBulkCategory"
+                @apply-tag="applyBulkTag"
+                @delete="bulkDeleteOpen = true"
+            />
 
-                <div v-if="selectedIds.length" class="flex flex-wrap items-center gap-2">
-                    <div class="flex items-center gap-1">
-                        <select v-model="bulkCategory" class="h-8 rounded-md border border-input bg-background px-2 text-xs" aria-label="Bulk set category">
-                            <option value="">Set category...</option>
-                            <option value="none">Uncategorized</option>
-                            <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.name }}</option>
-                        </select>
-                        <Button size="sm" variant="outline" class="h-8" :disabled="bulkBusy || bulkCategory === ''" @click="applyBulkCategory">
-                            Apply
-                        </Button>
-                    </div>
-
-                    <div class="flex items-center gap-1">
-                        <Input v-model="bulkTag" placeholder="Add tag..." class="h-8 w-28 text-xs" aria-label="Bulk add tag" />
-                        <Button size="sm" variant="outline" class="h-8" :disabled="bulkBusy || !bulkTag.trim()" @click="applyBulkTag">
-                            Tag
-                        </Button>
-                    </div>
-
-                    <Button size="sm" variant="destructive" class="h-8" :disabled="bulkBusy" @click="bulkDelete">
-                        <Trash2 class="mr-1 size-3.5" /> Delete
-                    </Button>
-                </div>
-            </div>
-
-            <!-- List -->
             <div
                 v-if="expenses.length === 0"
                 class="rounded-xl border border-dashed border-sidebar-border/70 p-10 text-center dark:border-sidebar-border"
@@ -369,78 +340,45 @@ const selectClass =
                 <p class="text-sm text-muted-foreground">
                     {{ hasFilters ? 'No expenses match your filters.' : 'No expenses recorded for this month yet.' }}
                 </p>
-                <Button v-if="!hasFilters" variant="outline" class="mt-4" @click="openCreate"><Plus /> Add your first expense</Button>
+                <Button v-if="!hasFilters" variant="outline" class="mt-4" @click="openCreate">
+                    <Plus /> Add your first expense
+                </Button>
             </div>
 
-            <!-- Grouped or amount-sorted sections -->
-            <div v-else class="flex flex-col gap-4">
-                <section
-                    v-for="section in sections"
-                    :key="section.key"
-                    class="overflow-hidden rounded-xl border border-sidebar-border/70 bg-card dark:border-sidebar-border"
-                >
-                    <header class="flex items-center justify-between bg-muted/50 px-4 py-2 text-sm">
-                        <span class="font-medium">{{ section.title }}</span>
-                        <span class="font-semibold">{{ formatMoney(section.total) }}</span>
-                    </header>
-                    <ul class="divide-y divide-sidebar-border/70 dark:divide-sidebar-border">
-                        <li v-for="e in section.items" :key="e.id" class="flex items-center gap-3 px-4 py-3">
-                            <input
-                                type="checkbox"
-                                :checked="selectedIds.includes(e.id)"
-                                class="size-4 shrink-0 rounded border-input"
-                                :aria-label="`Select ${e.note || e.category?.name || 'expense'}`"
-                                @change="toggleSelect(e.id)"
-                            />
-                            <span class="size-3 shrink-0 rounded-full" :style="{ backgroundColor: e.category?.color ?? '#94a3b8' }" />
-                            <div class="min-w-0 flex-1">
-                                <div class="truncate text-sm font-medium">
-                                    {{ e.note || e.category?.name || 'Expense' }}
-                                </div>
-                                <div class="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                                    <template v-if="section.showDate">
-                                        <span>{{ formatDate(e.date) }}</span>
-                                        <span>·</span>
-                                    </template>
-                                    <span>{{ e.category?.name ?? 'Uncategorized' }}</span>
-                                    <span>·</span>
-                                    <span>{{ methodLabel(e.payment_method) }}</span>
-                                    <span v-if="e.recurring_expense_id" class="inline-flex items-center gap-0.5"
-                                        ><Repeat class="size-3" /> Recurring</span
-                                    >
-                                </div>
-                                <div v-if="e.tags?.length" class="mt-1 flex flex-wrap gap-1">
-                                    <span
-                                        v-for="t in e.tags"
-                                        :key="t.id"
-                                        class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
-                                    >
-                                        {{ t.name }}
-                                    </span>
-                                </div>
-                            </div>
-                            <div class="text-sm font-semibold tabular-nums">{{ formatMoney(e.amount) }}</div>
-                            <div class="flex shrink-0">
-                                <Button variant="ghost" size="icon" class="size-8" title="Duplicate for today" aria-label="Duplicate" @click="duplicateExpense(e)"
-                                    ><Copy
-                                /></Button>
-                                <Button variant="ghost" size="icon" class="size-8" aria-label="Edit" @click="openEdit(e)"><Pencil /></Button>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    class="size-8 text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
-                                    aria-label="Delete"
-                                    @click="deleteExpense(e)"
-                                >
-                                    <Trash2 />
-                                </Button>
-                            </div>
-                        </li>
-                    </ul>
-                </section>
-            </div>
+            <ExpenseSectionList
+                v-else
+                :sections="sections"
+                :selected-ids="selectedIds"
+                @toggle-select="toggleSelect"
+                @duplicate="duplicateExpense"
+                @edit="openEdit"
+                @delete="requestDelete"
+            />
         </div>
 
-        <ExpenseFormDialog v-model:open="dialogOpen" :categories="categories" :expense="editing" :tags="tags" :default-date="defaultDate" />
+        <ExpenseFormDialog
+            v-model:open="dialogOpen"
+            :categories="categories"
+            :expense="editing"
+            :tags="tags"
+            :default-date="defaultDate"
+        />
+
+        <ConfirmDialog
+            :open="expenseToDelete !== null"
+            title="Delete expense"
+            :description="singleDeleteDescription"
+            :processing="deleteBusy"
+            @update:open="(open) => { if (!open) expenseToDelete = null; }"
+            @confirm="confirmSingleDelete"
+        />
+
+        <ConfirmDialog
+            v-model:open="bulkDeleteOpen"
+            title="Delete selected expenses"
+            :description="`Delete ${selectedIds.length} selected expense(s)? This action cannot be undone.`"
+            :processing="bulkBusy"
+            @confirm="confirmBulkDelete"
+        />
     </AppLayout>
 </template>

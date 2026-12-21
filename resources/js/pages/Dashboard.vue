@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import BudgetAlerts, { type BudgetAlert } from '@/components/dashboard/BudgetAlerts.vue';
 import ExpenseRow from '@/components/dashboard/ExpenseRow.vue';
 import QuickAdd from '@/components/dashboard/QuickAdd.vue';
 import TrendChart, { type TrendPoint } from '@/components/dashboard/TrendChart.vue';
 import ExpenseFormDialog from '@/components/finance/ExpenseFormDialog.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import CategoryPieChart from '@/components/reports/CategoryPieChart.vue';
 import { Button } from '@/components/ui/button';
 import { useExpenseActions } from '@/composables/useExpenseActions';
@@ -11,7 +13,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, formatMoney } from '@/lib/money';
 import { type BreadcrumbItem } from '@/types';
 import type { Category, Expense, MonthSummary, PlannedItem } from '@/types/finance';
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { AlertTriangle, CalendarClock, Plus, Wallet } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 
@@ -38,7 +40,19 @@ const breadcrumbs: BreadcrumbItem[] = [{ title: 'Dashboard', href: '/dashboard' 
 
 const showAdd = ref(false);
 const editingExpense = ref<Expense | null>(null);
-const { duplicateExpense, deleteExpense } = useExpenseActions();
+const expenseToDelete = ref<Expense | null>(null);
+const deleteBusy = ref(false);
+const { duplicateExpense } = useExpenseActions();
+
+function confirmDeleteExpense() {
+    if (!expenseToDelete.value) return;
+    deleteBusy.value = true;
+    router.delete(route('expenses.destroy', { expense: expenseToDelete.value.id }), {
+        preserveScroll: true,
+        onSuccess: () => (expenseToDelete.value = null),
+        onFinish: () => (deleteBusy.value = false),
+    });
+}
 
 function openCreate() {
     editingExpense.value = null;
@@ -76,16 +90,17 @@ const budgetOverspent = computed(() => props.summary.spent > props.summary.total
 
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex h-full flex-1 flex-col gap-4 p-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 class="text-xl font-semibold">{{ summary.label }}</h1>
-                    <p class="text-sm text-muted-foreground">{{ summary.days_left }} day{{ summary.days_left === 1 ? '' : 's' }} left this month</p>
-                </div>
-                <Button @click="openCreate">
-                    <Plus class="mr-1 h-4 w-4" />
-                    Quick add expense
-                </Button>
-            </div>
+            <PageHeader
+                :title="summary.label"
+                :description="`${summary.days_left} day${summary.days_left === 1 ? '' : 's'} left this month`"
+            >
+                <template #actions>
+                    <Button @click="openCreate">
+                        <Plus class="mr-1 h-4 w-4" />
+                        Quick add expense
+                    </Button>
+                </template>
+            </PageHeader>
 
             <QuickAdd :added="quick_added" />
 
@@ -219,7 +234,7 @@ const budgetOverspent = computed(() => props.summary.spent > props.summary.total
                             actions
                             @edit="openEdit"
                             @duplicate="duplicateExpense($event)"
-                            @delete="deleteExpense"
+                            @delete="(e) => (expenseToDelete = e)"
                         />
                     </ul>
                     <p v-else class="mt-4 text-sm text-muted-foreground">Nothing spent today yet.</p>
@@ -240,7 +255,7 @@ const budgetOverspent = computed(() => props.summary.spent > props.summary.total
                             actions
                             @edit="openEdit"
                             @duplicate="duplicateExpense($event)"
-                            @delete="deleteExpense"
+                            @delete="(e) => (expenseToDelete = e)"
                         />
                     </ul>
                     <p v-else class="mt-4 text-sm text-muted-foreground">No expenses recorded yet.</p>
@@ -290,5 +305,14 @@ const budgetOverspent = computed(() => props.summary.spent > props.summary.total
         </div>
 
         <ExpenseFormDialog v-model:open="showAdd" :categories="categories" :expense="editingExpense" />
+
+        <ConfirmDialog
+            :open="expenseToDelete !== null"
+            title="Delete expense"
+            :description="expenseToDelete ? `Delete ${expenseToDelete.note ? `'${expenseToDelete.note}'` : 'this expense'} of ${formatMoney(expenseToDelete.amount)}? This action cannot be undone.` : ''"
+            :processing="deleteBusy"
+            @update:open="(open) => { if (!open) expenseToDelete = null; }"
+            @confirm="confirmDeleteExpense"
+        />
     </AppLayout>
 </template>

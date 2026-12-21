@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import QuickAdd from '@/components/dashboard/QuickAdd.vue';
 import BudgetAlerts, { type BudgetAlert } from '@/components/dashboard/BudgetAlerts.vue';
 import ExpenseRow from '@/components/dashboard/ExpenseRow.vue';
+import QuickAdd from '@/components/dashboard/QuickAdd.vue';
 import TrendChart, { type TrendPoint } from '@/components/dashboard/TrendChart.vue';
 import ExpenseFormDialog from '@/components/finance/ExpenseFormDialog.vue';
 import CategoryPieChart from '@/components/reports/CategoryPieChart.vue';

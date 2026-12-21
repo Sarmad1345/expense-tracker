@@ -267,11 +267,6 @@ function compact(value: number): string {
             </div>
         </div>
 
-        <ExpenseFormDialog
-            v-model:open="showAdd"
-            :categories="categories"
-            :expense="editingExpense"
-            :default-date="selectedDate ?? undefined"
-        />
+        <ExpenseFormDialog v-model:open="showAdd" :categories="categories" :expense="editingExpense" :default-date="selectedDate ?? undefined" />
     </AppLayout>
 </template>

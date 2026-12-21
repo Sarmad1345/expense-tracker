@@ -5,7 +5,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { todayString } from '@/lib/money';
-import { PAYMENT_METHODS, RECURRING_FREQUENCIES, type Category, type PaymentMethod, type RecurringExpense, type RecurringFrequency } from '@/types/finance';
+import {
+    PAYMENT_METHODS,
+    RECURRING_FREQUENCIES,
+    type Category,
+    type PaymentMethod,
+    type RecurringExpense,
+    type RecurringFrequency,
+} from '@/types/finance';
 import { useForm } from '@inertiajs/vue3';
 import { computed, watch } from 'vue';
 
@@ -128,9 +135,7 @@ const selectClass =
                         <option v-for="d in 31" :key="d" :value="d">{{ d }}</option>
                     </select>
                     <InputError :message="form.errors.day_of_month" />
-                    <p v-if="form.day_of_month > 28" class="text-xs text-muted-foreground">
-                        In shorter months it is added on the last day instead.
-                    </p>
+                    <p v-if="form.day_of_month > 28" class="text-xs text-muted-foreground">In shorter months it is added on the last day instead.</p>
                 </div>
                 <div v-else class="grid gap-2">
                     <Label for="rec-next-date">Next due date</Label>

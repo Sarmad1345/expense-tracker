@@ -56,30 +56,14 @@ const selectClass =
                 <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input v-model="search" placeholder="Search notes, categories, tags..." class="pl-9" />
             </div>
-            <Button v-if="hasFilters" variant="ghost" size="sm" @click="emit('clear')">
-                <X /> Clear
-            </Button>
+            <Button v-if="hasFilters" variant="ghost" size="sm" @click="emit('clear')"> <X /> Clear </Button>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <Input v-model="fromDate" type="date" class="w-auto" aria-label="From date" />
             <span class="text-sm text-muted-foreground">to</span>
             <Input v-model="toDate" type="date" class="w-auto" aria-label="To date" />
-            <Input
-                v-model="minAmount"
-                type="number"
-                inputmode="decimal"
-                placeholder="Min amount"
-                class="w-32"
-                aria-label="Minimum amount"
-            />
-            <Input
-                v-model="maxAmount"
-                type="number"
-                inputmode="decimal"
-                placeholder="Max amount"
-                class="w-32"
-                aria-label="Maximum amount"
-            />
+            <Input v-model="minAmount" type="number" inputmode="decimal" placeholder="Min amount" class="w-32" aria-label="Minimum amount" />
+            <Input v-model="maxAmount" type="number" inputmode="decimal" placeholder="Max amount" class="w-32" aria-label="Maximum amount" />
         </div>
     </div>
 </template>

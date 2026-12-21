@@ -113,7 +113,12 @@ const addedThisMonth = (item: RecurringExpense) => (item.frequency ?? 'monthly')
             </div>
 
             <ul v-else class="divide-y rounded-xl border bg-card">
-                <li v-for="item in items" :key="item.id" class="flex flex-wrap items-center gap-3 px-4 py-3" :class="!item.active ? 'opacity-60' : ''">
+                <li
+                    v-for="item in items"
+                    :key="item.id"
+                    class="flex flex-wrap items-center gap-3 px-4 py-3"
+                    :class="!item.active ? 'opacity-60' : ''"
+                >
                     <span class="size-2.5 shrink-0 rounded-full" :style="{ backgroundColor: item.category?.color ?? '#94a3b8' }" />
                     <div class="min-w-0 flex-1">
                         <p class="truncate font-medium">{{ item.title }}</p>

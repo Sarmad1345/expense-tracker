@@ -186,9 +186,7 @@ const cardClass = 'rounded-xl border border-sidebar-border/70 bg-card p-4 dark:b
 
             <!-- By Person View -->
             <template v-if="viewMode === 'person'">
-                <p v-if="!by_person.length" class="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">
-                    No open udhaar.
-                </p>
+                <p v-if="!by_person.length" class="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">No open udhaar.</p>
                 <div v-else class="grid gap-3 lg:grid-cols-2">
                     <article v-for="row in by_person" :key="row.person" :class="cardClass">
                         <div class="flex items-start justify-between gap-3">
@@ -247,9 +245,14 @@ const cardClass = 'rounded-xl border border-sidebar-border/70 bg-card p-4 dark:b
                             <div class="min-w-0">
                                 <p class="truncate font-medium">{{ loan.person }}</p>
                                 <p class="text-xs text-muted-foreground">
-                                    {{ loan.type === 'given' ? 'You lent' : 'You borrowed' }} {{ formatMoney(loan.amount) }} · {{ formatDate(loan.date) }}
+                                    {{ loan.type === 'given' ? 'You lent' : 'You borrowed' }} {{ formatMoney(loan.amount) }} ·
+                                    {{ formatDate(loan.date) }}
                                 </p>
-                                <p v-if="loan.due_date" class="text-xs" :class="isOverdue(loan) ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'">
+                                <p
+                                    v-if="loan.due_date"
+                                    class="text-xs"
+                                    :class="isOverdue(loan) ? 'text-red-600 dark:text-red-400' : 'text-muted-foreground'"
+                                >
                                     Due {{ formatDate(loan.due_date) }}<span v-if="isOverdue(loan)"> (overdue)</span>
                                 </p>
                                 <p v-if="loan.note" class="text-xs text-muted-foreground">{{ loan.note }}</p>
@@ -280,7 +283,9 @@ const cardClass = 'rounded-xl border border-sidebar-border/70 bg-card p-4 dark:b
                                 {{ loan.type === 'given' ? 'Received money' : 'Paid back' }}
                             </Button>
                             <Button variant="ghost" size="icon" class="ml-auto size-8" aria-label="Edit" @click="openForm(loan)"><Pencil /></Button>
-                            <Button variant="ghost" size="icon" class="size-8 text-red-600" aria-label="Delete" @click="remove(loan)"><Trash2 /></Button>
+                            <Button variant="ghost" size="icon" class="size-8 text-red-600" aria-label="Delete" @click="remove(loan)"
+                                ><Trash2
+                            /></Button>
                         </div>
                     </article>
                 </div>

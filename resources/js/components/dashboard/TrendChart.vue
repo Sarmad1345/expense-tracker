@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { formatDate, formatMoney } from '@/lib/money';
 import { useChartTheme } from '@/components/reports/chartSetup';
+import { formatDate, formatMoney } from '@/lib/money';
 import type { ChartData, ChartOptions } from 'chart.js';
 import { computed } from 'vue';
 import { Line } from 'vue-chartjs';

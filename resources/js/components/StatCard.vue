@@ -36,10 +36,7 @@ const valueClasses: Record<NonNullable<Props['tone']>, string> = {
                     {{ hint }}
                 </p>
             </div>
-            <div
-                v-if="icon"
-                class="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
-            >
+            <div v-if="icon" class="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
                 <component :is="icon" class="size-4" />
             </div>
         </CardContent>

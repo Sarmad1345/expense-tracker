@@ -49,10 +49,7 @@ const methodLabel = (value: string) => PAYMENT_METHODS.find((m) => m.value === v
                         :aria-label="`Select ${e.note || e.category?.name || 'expense'}`"
                         @change="emit('toggle-select', e.id)"
                     />
-                    <span
-                        class="size-3 shrink-0 rounded-full"
-                        :style="{ backgroundColor: e.category?.color ?? '#94a3b8' }"
-                    />
+                    <span class="size-3 shrink-0 rounded-full" :style="{ backgroundColor: e.category?.color ?? '#94a3b8' }" />
                     <div class="min-w-0 flex-1">
                         <div class="truncate text-sm font-medium">
                             {{ e.note || e.category?.name || 'Expense' }}
@@ -65,16 +62,10 @@ const methodLabel = (value: string) => PAYMENT_METHODS.find((m) => m.value === v
                             <span>{{ e.category?.name ?? 'Uncategorized' }}</span>
                             <span>·</span>
                             <span>{{ methodLabel(e.payment_method) }}</span>
-                            <span v-if="e.recurring_expense_id" class="inline-flex items-center gap-0.5">
-                                <Repeat class="size-3" /> Recurring
-                            </span>
+                            <span v-if="e.recurring_expense_id" class="inline-flex items-center gap-0.5"> <Repeat class="size-3" /> Recurring </span>
                         </div>
                         <div v-if="e.tags?.length" class="mt-1 flex flex-wrap gap-1">
-                            <span
-                                v-for="t in e.tags"
-                                :key="t.id"
-                                class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground"
-                            >
+                            <span v-for="t in e.tags" :key="t.id" class="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
                                 {{ t.name }}
                             </span>
                         </div>
@@ -91,14 +82,7 @@ const methodLabel = (value: string) => PAYMENT_METHODS.find((m) => m.value === v
                         >
                             <Copy />
                         </Button>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            class="size-8"
-                            title="Edit expense"
-                            aria-label="Edit"
-                            @click="emit('edit', e)"
-                        >
+                        <Button variant="ghost" size="icon" class="size-8" title="Edit expense" aria-label="Edit" @click="emit('edit', e)">
                             <Pencil />
                         </Button>
                         <Button

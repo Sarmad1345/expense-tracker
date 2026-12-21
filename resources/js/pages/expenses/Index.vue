@@ -162,9 +162,7 @@ function toggleSelectAll() {
 }
 
 function toggleSelect(id: number) {
-    selectedIds.value = selectedIds.value.includes(id)
-        ? selectedIds.value.filter((item) => item !== id)
-        : [...selectedIds.value, id];
+    selectedIds.value = selectedIds.value.includes(id) ? selectedIds.value.filter((item) => item !== id) : [...selectedIds.value, id];
 }
 
 function applyBulkCategory() {
@@ -290,16 +288,9 @@ function openEdit(expense: Expense) {
 
             <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
                 <StatCard label="Spent this month" :value="formatMoney(summary.spent)" />
-                <StatCard
-                    label="Remaining"
-                    :value="formatMoney(summary.remaining)"
-                    :tone="summary.remaining < 0 ? 'negative' : 'positive'"
-                />
+                <StatCard label="Remaining" :value="formatMoney(summary.remaining)" :tone="summary.remaining < 0 ? 'negative' : 'positive'" />
                 <StatCard label="Available" :value="formatMoney(summary.total_available)" />
-                <StatCard
-                    :label="hasFilters ? 'Filtered total' : 'Entries'"
-                    :value="hasFilters ? formatMoney(total) : expenses.length"
-                />
+                <StatCard :label="hasFilters ? 'Filtered total' : 'Entries'" :value="hasFilters ? formatMoney(total) : expenses.length" />
             </div>
 
             <ExpenseFilters
@@ -340,9 +331,7 @@ function openEdit(expense: Expense) {
                 <p class="text-sm text-muted-foreground">
                     {{ hasFilters ? 'No expenses match your filters.' : 'No expenses recorded for this month yet.' }}
                 </p>
-                <Button v-if="!hasFilters" variant="outline" class="mt-4" @click="openCreate">
-                    <Plus /> Add your first expense
-                </Button>
+                <Button v-if="!hasFilters" variant="outline" class="mt-4" @click="openCreate"> <Plus /> Add your first expense </Button>
             </div>
 
             <ExpenseSectionList
@@ -356,20 +345,18 @@ function openEdit(expense: Expense) {
             />
         </div>
 
-        <ExpenseFormDialog
-            v-model:open="dialogOpen"
-            :categories="categories"
-            :expense="editing"
-            :tags="tags"
-            :default-date="defaultDate"
-        />
+        <ExpenseFormDialog v-model:open="dialogOpen" :categories="categories" :expense="editing" :tags="tags" :default-date="defaultDate" />
 
         <ConfirmDialog
             :open="expenseToDelete !== null"
             title="Delete expense"
             :description="singleDeleteDescription"
             :processing="deleteBusy"
-            @update:open="(open) => { if (!open) expenseToDelete = null; }"
+            @update:open="
+                (open) => {
+                    if (!open) expenseToDelete = null;
+                }
+            "
             @confirm="confirmSingleDelete"
         />
 

@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import MonthSwitcher from '@/components/finance/MonthSwitcher.vue';
+import PageHeader from '@/components/PageHeader.vue';
 import CompletePlanDialog from '@/components/planner/CompletePlanDialog.vue';
 import PlannedItemFormDialog from '@/components/planner/PlannedItemFormDialog.vue';
 import PlannedItemRow from '@/components/planner/PlannedItemRow.vue';
+import StatCard from '@/components/StatCard.vue';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, formatMoney } from '@/lib/money';
@@ -90,15 +93,40 @@ function quickComplete(item: PlannedItem) {
 function moveOverdueToMonth() {
     router.post(route('planned-items.move-overdue'), { month: props.month }, { preserveScroll: true });
 }
+const itemToDelete = ref<PlannedItem | null>(null);
+const itemToUndo = ref<PlannedItem | null>(null);
+const actionBusy = ref(false);
+
 function remove(item: PlannedItem) {
-    const extra = item.status === 'done' ? ' The recorded expense will be kept.' : '';
-    if (!confirm(`Delete "${item.title}"?${extra}`)) return;
-    router.delete(route('planned-items.destroy', { plannedItem: item.id }), { preserveScroll: true });
+    itemToDelete.value = item;
 }
+
 function undo(item: PlannedItem) {
-    const extra = item.expense ? ' The expense it created will be deleted.' : '';
-    if (!confirm(`Move "${item.title}" back to pending?${extra}`)) return;
-    router.put(route('planned-items.update', { plannedItem: item.id }), { status: 'pending' }, { preserveScroll: true });
+    itemToUndo.value = item;
+}
+
+function confirmDelete() {
+    if (!itemToDelete.value) return;
+    actionBusy.value = true;
+    router.delete(route('planned-items.destroy', { plannedItem: itemToDelete.value.id }), {
+        preserveScroll: true,
+        onSuccess: () => (itemToDelete.value = null),
+        onFinish: () => (actionBusy.value = false),
+    });
+}
+
+function confirmUndo() {
+    if (!itemToUndo.value) return;
+    actionBusy.value = true;
+    router.put(
+        route('planned-items.update', { plannedItem: itemToUndo.value.id }),
+        { status: 'pending' },
+        {
+            preserveScroll: true,
+            onSuccess: () => (itemToUndo.value = null),
+            onFinish: () => (actionBusy.value = false),
+        },
+    );
 }
 
 function difference(item: PlannedItem): number | null {
@@ -112,51 +140,34 @@ function difference(item: PlannedItem): number | null {
         <Head title="Planner" />
 
         <div class="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 class="text-xl font-semibold">Planner</h1>
-                    <p class="text-sm text-muted-foreground">Upcoming expenses and what they leave you with.</p>
-                </div>
-                <div class="flex items-center gap-2">
+            <PageHeader title="Planner" description="Upcoming expenses and what they leave you with.">
+                <template #actions>
                     <MonthSwitcher :month="month" route-name="planner.index" />
                     <Button @click="openCreate">
                         <Plus class="size-4" />
                         <span class="hidden sm:inline">Add plan</span>
                     </Button>
-                </div>
-            </div>
+                </template>
+            </PageHeader>
 
-            <!-- Summary cards -->
             <div class="grid gap-3 sm:grid-cols-3">
-                <div class="rounded-xl border bg-card p-4">
-                    <p class="text-sm text-muted-foreground">Remaining now</p>
-                    <p class="mt-1 text-2xl font-semibold tabular-nums" :class="summary.remaining < 0 ? 'text-red-600 dark:text-red-400' : ''">
-                        {{ formatMoney(summary.remaining) }}
-                    </p>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        {{ formatMoney(summary.spent) }} spent of {{ formatMoney(summary.total_available) }}
-                    </p>
-                </div>
-                <div class="rounded-xl border bg-card p-4">
-                    <p class="text-sm text-muted-foreground">Planned (pending)</p>
-                    <p class="mt-1 text-2xl font-semibold tabular-nums">{{ formatMoney(summary.planned_pending) }}</p>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        {{ pending.length }} item{{ pending.length === 1 ? '' : 's' }} in {{ summary.label }}
-                    </p>
-                </div>
-                <div
-                    class="rounded-xl border p-4"
-                    :class="projectedNegative ? 'border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40' : 'bg-card'"
-                >
-                    <p class="text-sm text-muted-foreground">Projected end-of-month</p>
-                    <p
-                        class="mt-1 text-2xl font-semibold tabular-nums"
-                        :class="projectedNegative ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'"
-                    >
-                        {{ formatMoney(summary.projected_balance) }}
-                    </p>
-                    <p class="mt-1 text-xs text-muted-foreground">Remaining minus pending plans</p>
-                </div>
+                <StatCard
+                    label="Remaining now"
+                    :value="formatMoney(summary.remaining)"
+                    :hint="`${formatMoney(summary.spent)} spent of ${formatMoney(summary.total_available)}`"
+                    :tone="summary.remaining < 0 ? 'negative' : 'default'"
+                />
+                <StatCard
+                    label="Planned (pending)"
+                    :value="formatMoney(summary.planned_pending)"
+                    :hint="`${pending.length} item${pending.length === 1 ? '' : 's'} in ${summary.label}`"
+                />
+                <StatCard
+                    label="Projected end-of-month"
+                    :value="formatMoney(summary.projected_balance)"
+                    hint="Remaining minus pending plans"
+                    :tone="projectedNegative ? 'negative' : 'positive'"
+                />
             </div>
 
             <div
@@ -269,5 +280,25 @@ function difference(item: PlannedItem): number | null {
 
         <PlannedItemFormDialog v-model:open="formOpen" :item="editing" :categories="categories" :default-date="defaultDate" />
         <CompletePlanDialog v-model:open="completeOpen" :item="completing" />
+
+        <ConfirmDialog
+            :open="itemToDelete !== null"
+            title="Delete plan"
+            :description="itemToDelete ? `Delete '${itemToDelete.title}'?${itemToDelete.status === 'done' ? ' The recorded expense will be kept.' : ''}` : ''"
+            :processing="actionBusy"
+            @update:open="(open) => { if (!open) itemToDelete = null; }"
+            @confirm="confirmDelete"
+        />
+
+        <ConfirmDialog
+            :open="itemToUndo !== null"
+            title="Move back to pending"
+            confirm-label="Move back"
+            :destructive="false"
+            :description="itemToUndo ? `Move '${itemToUndo.title}' back to pending?${itemToUndo.expense ? ' The expense it created will be deleted.' : ''}` : ''"
+            :processing="actionBusy"
+            @update:open="(open) => { if (!open) itemToUndo = null; }"
+            @confirm="confirmUndo"
+        />
     </AppLayout>
 </template>

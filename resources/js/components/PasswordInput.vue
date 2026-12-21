@@ -26,12 +26,7 @@ defineOptions({ inheritAttrs: false });
 
 <template>
     <div class="relative">
-        <Input
-            v-bind="$attrs"
-            :type="visible ? 'text' : 'password'"
-            v-model="modelValue"
-            :class="cn('pr-10', props.class)"
-        />
+        <Input v-bind="$attrs" :type="visible ? 'text' : 'password'" v-model="modelValue" :class="cn('pr-10', props.class)" />
         <button
             type="button"
             tabindex="-1"

@@ -2,60 +2,43 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreRecurringIncomeRequest;
+use App\Http\Requests\UpdateRecurringIncomeRequest;
 use App\Models\RecurringIncome;
-use App\Services\RecurringExpenseGenerator;
+use App\Services\RecurringIncomeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 
 class RecurringIncomeController extends Controller
 {
-    public function __construct(private RecurringExpenseGenerator $generator) {}
+    public function __construct(private readonly RecurringIncomeService $recurringIncomes) {}
 
-    public function store(Request $request): RedirectResponse
+    public function store(StoreRecurringIncomeRequest $request): RedirectResponse
     {
-        $data = $this->validated($request);
-        $includeThisMonth = $request->boolean('include_this_month', true);
-
-        $request->user()->recurringIncomes()->create($data + [
-            'last_generated_month' => $includeThisMonth ? null : Carbon::today()->format('Y-m'),
-        ]);
-
-        $this->generator->generateDueIncomes($request->user());
+        $this->recurringIncomes->createItem(
+            $request->validatedRecurringData(),
+            $request->boolean('include_this_month', true),
+            $request->user(),
+        );
 
         return back();
     }
 
-    public function update(Request $request, RecurringIncome $recurringIncome): RedirectResponse
+    public function update(UpdateRecurringIncomeRequest $request, RecurringIncome $recurringIncome): RedirectResponse
     {
-        $this->ensureOwner($recurringIncome);
-        $recurringIncome->update($this->validated($request));
-
-        $this->generator->generateDueIncomes($request->user());
+        $this->recurringIncomes->updateItem(
+            $recurringIncome,
+            $request->validatedRecurringData(),
+            $request->user(),
+        );
 
         return back();
     }
 
-    public function destroy(RecurringIncome $recurringIncome): RedirectResponse
+    public function destroy(Request $request, RecurringIncome $recurringIncome): RedirectResponse
     {
-        $this->ensureOwner($recurringIncome);
-        $recurringIncome->delete();
+        $this->recurringIncomes->deleteItem($recurringIncome, $request->user());
 
         return back();
-    }
-
-    private function validated(Request $request): array
-    {
-        $data = $request->validate([
-            'source' => ['required', 'string', 'max:100'],
-            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
-            'day_of_month' => ['required', 'integer', 'between:1,31'],
-            'note' => ['nullable', 'string', 'max:255'],
-            'active' => ['sometimes', 'boolean'],
-        ]);
-
-        $data['active'] = $request->boolean('active', true);
-
-        return $data;
     }
 }

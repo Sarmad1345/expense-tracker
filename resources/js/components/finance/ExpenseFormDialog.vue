@@ -73,7 +73,12 @@ const availableTags = computed<Tag[]>(() => {
 const suggestedTags = computed<Tag[]>(() => {
     const parts = tagsInput.value.split(',');
     const currentFragment = parts[parts.length - 1]?.trim().toLowerCase() ?? '';
-    const selected = new Set(parts.slice(0, -1).map((t) => t.trim().toLowerCase()).filter(Boolean));
+    const selected = new Set(
+        parts
+            .slice(0, -1)
+            .map((t) => t.trim().toLowerCase())
+            .filter(Boolean),
+    );
     const exactAll = new Set(parseTags(tagsInput.value).map((t) => t.toLowerCase()));
 
     return availableTags.value
@@ -186,7 +191,11 @@ const selectClass =
                                 <button
                                     type="button"
                                     class="rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors"
-                                    :class="form.date === today ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'"
+                                    :class="
+                                        form.date === today
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'bg-muted text-muted-foreground hover:text-foreground'
+                                    "
                                     @click="form.date = today"
                                 >
                                     Today
@@ -195,7 +204,9 @@ const selectClass =
                                     type="button"
                                     class="rounded px-1.5 py-0.5 text-[11px] font-medium transition-colors"
                                     :class="
-                                        form.date === yesterday ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground'
+                                        form.date === yesterday
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'bg-muted text-muted-foreground hover:text-foreground'
                                     "
                                     @click="form.date = yesterday"
                                 >

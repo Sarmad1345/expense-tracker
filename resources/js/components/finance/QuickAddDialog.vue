@@ -52,9 +52,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
 
             <div class="flex items-center justify-between border-t pt-3">
                 <span class="text-xs text-muted-foreground">Shortcut: Ctrl+K</span>
-                <Button type="button" variant="link" size="sm" class="h-auto p-0" @click="openQuickAdd('full')">
-                    Switch to full form
-                </Button>
+                <Button type="button" variant="link" size="sm" class="h-auto p-0" @click="openQuickAdd('full')"> Switch to full form </Button>
             </div>
         </DialogContent>
     </Dialog>

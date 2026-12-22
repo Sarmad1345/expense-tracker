@@ -35,7 +35,14 @@ defineEmits<{
         </div>
         <span class="shrink-0 text-sm font-semibold tabular-nums">{{ formatMoney(expense.amount) }}</span>
         <div v-if="actions" class="flex shrink-0 items-center">
-            <Button variant="ghost" size="icon" class="size-7" title="Duplicate for today" aria-label="Duplicate" @click="$emit('duplicate', expense)">
+            <Button
+                variant="ghost"
+                size="icon"
+                class="size-7"
+                title="Duplicate for today"
+                aria-label="Duplicate"
+                @click="$emit('duplicate', expense)"
+            >
                 <Copy class="size-3.5" />
             </Button>
             <Button variant="ghost" size="icon" class="size-7" title="Edit" aria-label="Edit" @click="$emit('edit', expense)">

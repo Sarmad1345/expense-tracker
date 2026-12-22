@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import ThemeToggle from '@/components/ThemeToggle.vue';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import ThemeToggle from '@/components/ThemeToggle.vue';
 import { useQuickAddDialog } from '@/composables/useQuickAddDialog';
 import type { BreadcrumbItemType } from '@/types';
 import { Zap } from 'lucide-vue-next';

@@ -169,7 +169,7 @@ async function send() {
 function updateProposalCategory(proposal: Proposal, value: string) {
     const id = value === '' ? null : Number(value);
     proposal.category_id = id;
-    proposal.category = id ? categories.value.find((c) => c.id === id)?.name ?? null : null;
+    proposal.category = id ? (categories.value.find((c) => c.id === id)?.name ?? null) : null;
 }
 
 function proposalTarget(proposal: Proposal): { routeName: string; payload: Record<string, string | number | boolean | null> } {
@@ -277,11 +277,7 @@ function confirmProposal(message: Message) {
             <header class="flex items-center justify-between border-b px-4 py-2">
                 <div>
                     <p class="text-sm font-medium">Money assistant</p>
-                    <p
-                        v-if="quota"
-                        class="text-xs"
-                        :class="quota.remaining <= 5 ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'"
-                    >
+                    <p v-if="quota" class="text-xs" :class="quota.remaining <= 5 ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground'">
                         {{ quota.remaining }} of {{ quota.limit }} messages left today
                     </p>
                 </div>
@@ -345,7 +341,13 @@ function confirmProposal(message: Message) {
                                 <template v-else-if="m.proposal.kind === 'planned'">
                                     <Input v-model="m.proposal.title" placeholder="Title" class="h-8 text-xs" />
                                     <div class="grid grid-cols-2 gap-2">
-                                        <Input v-model.number="m.proposal.estimated_amount" type="number" step="0.01" min="0.01" class="h-8 text-xs" />
+                                        <Input
+                                            v-model.number="m.proposal.estimated_amount"
+                                            type="number"
+                                            step="0.01"
+                                            min="0.01"
+                                            class="h-8 text-xs"
+                                        />
                                         <Input
                                             :model-value="m.proposal.due_date ?? ''"
                                             type="date"
@@ -456,9 +458,7 @@ function confirmProposal(message: Message) {
                                     Savings ({{ m.proposal.direction === 'withdraw' ? 'Withdraw' : 'Deposit' }}) ·
                                     {{ formatMoney(m.proposal.amount) }}
                                 </p>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ m.proposal.goal_name }} · {{ formatDate(m.proposal.date) }}
-                                </p>
+                                <p class="text-xs text-muted-foreground">{{ m.proposal.goal_name }} · {{ formatDate(m.proposal.date) }}</p>
                             </template>
                             <template v-else>
                                 <p class="font-medium">{{ formatMoney(m.proposal.amount) }} · {{ m.proposal.category ?? 'Uncategorized' }}</p>
@@ -496,7 +496,9 @@ function confirmProposal(message: Message) {
                         v-model="text"
                         maxlength="500"
                         :disabled="usedUp"
-                        :placeholder="usedUp ? 'Daily limit reached, try tomorrow' : voice.listening.value ? 'Listening...' : 'Type or speak a question...'"
+                        :placeholder="
+                            usedUp ? 'Daily limit reached, try tomorrow' : voice.listening.value ? 'Listening...' : 'Type or speak a question...'
+                        "
                         aria-label="Message"
                     />
                     <Button

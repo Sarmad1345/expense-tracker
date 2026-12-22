@@ -32,13 +32,7 @@ defineEmits<{
         </div>
         <span class="shrink-0 font-semibold tabular-nums">{{ formatMoney(item.estimated_amount) }}</span>
         <div class="flex shrink-0 items-center gap-1">
-            <Button
-                size="sm"
-                variant="outline"
-                class="h-8 px-2 sm:px-3"
-                title="Mark paid as estimated today"
-                @click="$emit('quickComplete')"
-            >
+            <Button size="sm" variant="outline" class="h-8 px-2 sm:px-3" title="Mark paid as estimated today" @click="$emit('quickComplete')">
                 <Check class="size-4" />
                 <span class="hidden sm:inline">Paid</span>
             </Button>

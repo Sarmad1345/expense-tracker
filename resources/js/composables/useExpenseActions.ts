@@ -4,11 +4,7 @@ import { router } from '@inertiajs/vue3';
 
 export function useExpenseActions() {
     function duplicateExpense(expense: Expense, date?: string) {
-        router.post(
-            route('expenses.duplicate', { expense: expense.id }),
-            date ? { date } : {},
-            { preserveScroll: true },
-        );
+        router.post(route('expenses.duplicate', { expense: expense.id }), date ? { date } : {}, { preserveScroll: true });
     }
 
     function deleteExpense(expense: Expense) {

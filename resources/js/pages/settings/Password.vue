@@ -7,9 +7,9 @@ import { Head, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 import HeadingSmall from '@/components/HeadingSmall.vue';
+import PasswordInput from '@/components/PasswordInput.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import PasswordInput from '@/components/PasswordInput.vue';
 import { type BreadcrumbItem } from '@/types';
 
 interface Props {

@@ -2,43 +2,35 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreIncomeRequest;
+use App\Http\Requests\UpdateIncomeRequest;
 use App\Models\Income;
+use App\Services\IncomeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class IncomeController extends Controller
 {
-    public function store(Request $request): RedirectResponse
+    public function __construct(private readonly IncomeService $incomes) {}
+
+    public function store(StoreIncomeRequest $request): RedirectResponse
     {
-        $request->user()->incomes()->create($this->validated($request));
+        $this->incomes->createItem($request->validatedIncomeData(), $request->user());
 
         return back();
     }
 
-    public function update(Request $request, Income $income): RedirectResponse
+    public function update(UpdateIncomeRequest $request, Income $income): RedirectResponse
     {
-        $this->ensureOwner($income);
-        $income->update($this->validated($request));
+        $this->incomes->updateItem($income, $request->validatedIncomeData());
 
         return back();
     }
 
-    public function destroy(Income $income): RedirectResponse
+    public function destroy(Request $request, Income $income): RedirectResponse
     {
-        $this->ensureOwner($income);
-        $income->delete();
+        $this->incomes->deleteItem($income, $request->user());
 
         return back();
-    }
-
-    /** @return array<string, mixed> */
-    private function validated(Request $request): array
-    {
-        return array_merge(['source' => null, 'note' => null], $request->validate([
-            'amount' => ['required', 'numeric', 'gt:0', 'max:9999999999'],
-            'date' => ['required', 'date'],
-            'source' => ['nullable', 'string', 'max:100'],
-            'note' => ['nullable', 'string', 'max:255'],
-        ]));
     }
 }

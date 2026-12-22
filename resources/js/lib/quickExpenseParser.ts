@@ -21,10 +21,7 @@ function escapeRegExp(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-export function parseQuickExpense(
-    text: string,
-    categories: Pick<Category, 'id' | 'name' | 'color'>[],
-): ParsedQuickExpense | null {
+export function parseQuickExpense(text: string, categories: Pick<Category, 'id' | 'name' | 'color'>[]): ParsedQuickExpense | null {
     const words = text.trim().split(/\s+/u).filter(Boolean);
     if (!words.length) return null;
 

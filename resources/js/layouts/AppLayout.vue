@@ -20,9 +20,7 @@ const { checkAndNotifyDaily } = usePushReminders();
 const toastText = ref<string | null>(null);
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-const quickAddedFlash = computed(
-    () => (page.props.flash as { quick_added?: string | null } | undefined)?.quick_added ?? null,
-);
+const quickAddedFlash = computed(() => (page.props.flash as { quick_added?: string | null } | undefined)?.quick_added ?? null);
 
 watch(quickAddedFlash, (val) => {
     if (!val) return;

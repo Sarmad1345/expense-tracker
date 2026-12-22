@@ -77,10 +77,7 @@ async function sendTestPush() {
             return;
         }
     }
-    const ok = await push.showNotification(
-        'Expense Tracker',
-        props.previewLines[0] ?? 'Test reminder: notifications are working!',
-    );
+    const ok = await push.showNotification('Expense Tracker', props.previewLines[0] ?? 'Test reminder: notifications are working!');
     testPushMessage.value = ok ? 'Test notification sent.' : 'Could not show notification.';
 }
 </script>
@@ -172,9 +169,7 @@ async function sendTestPush() {
                         </Button>
                     </div>
                     <p v-if="testPushMessage" class="text-xs text-muted-foreground">{{ testPushMessage }}</p>
-                    <p v-if="status === 'test-email-sent'" class="text-xs text-green-600 dark:text-green-400">
-                        Test reminder email queued/sent.
-                    </p>
+                    <p v-if="status === 'test-email-sent'" class="text-xs text-green-600 dark:text-green-400">Test reminder email queued/sent.</p>
                 </div>
 
                 <div class="space-y-2 rounded-lg border p-4">

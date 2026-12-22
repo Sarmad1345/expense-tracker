@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConfirmDialog from '@/components/ConfirmDialog.vue';
 import ExpenseRow from '@/components/dashboard/ExpenseRow.vue';
 import ExpenseFormDialog from '@/components/finance/ExpenseFormDialog.vue';
 import MonthSwitcher from '@/components/finance/MonthSwitcher.vue';
@@ -8,7 +9,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { formatDate, formatMoney, todayString } from '@/lib/money';
 import { type BreadcrumbItem } from '@/types';
 import type { Category, Expense, Income, MonthSummary, PlannedItem } from '@/types/finance';
-import { Head } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { CalendarClock, Plus, X } from 'lucide-vue-next';
 import { computed, ref, watch } from 'vue';
 
@@ -79,7 +80,19 @@ const selectedTotals = computed(() => (selectedDate.value ? props.days[selectedD
 
 const showAdd = ref(false);
 const editingExpense = ref<Expense | null>(null);
-const { duplicateExpense, deleteExpense } = useExpenseActions();
+const expenseToDelete = ref<Expense | null>(null);
+const deleteBusy = ref(false);
+const { duplicateExpense } = useExpenseActions();
+
+function confirmDeleteExpense() {
+    if (!expenseToDelete.value) return;
+    deleteBusy.value = true;
+    router.delete(route('expenses.destroy', { expense: expenseToDelete.value.id }), {
+        preserveScroll: true,
+        onSuccess: () => (expenseToDelete.value = null),
+        onFinish: () => (deleteBusy.value = false),
+    });
+}
 
 function openCreate() {
     editingExpense.value = null;
@@ -218,7 +231,7 @@ function compact(value: number): string {
                                     actions
                                     @edit="openEdit"
                                     @duplicate="duplicateExpense($event)"
-                                    @delete="deleteExpense"
+                                    @delete="(e) => (expenseToDelete = e)"
                                 />
                             </ul>
                             <p v-else class="mt-1 text-sm text-muted-foreground">No expenses.</p>
@@ -267,11 +280,15 @@ function compact(value: number): string {
             </div>
         </div>
 
-        <ExpenseFormDialog
-            v-model:open="showAdd"
-            :categories="categories"
-            :expense="editingExpense"
-            :default-date="selectedDate ?? undefined"
+        <ExpenseFormDialog v-model:open="showAdd" :categories="categories" :expense="editingExpense" :default-date="selectedDate ?? undefined" />
+
+        <ConfirmDialog
+            :open="expenseToDelete !== null"
+            title="Delete expense"
+            :description="expenseToDelete ? `Delete ${expenseToDelete.note ? `'${expenseToDelete.note}'` : 'this expense'} of ${formatMoney(expenseToDelete.amount)}? This action cannot be undone.` : ''"
+            :processing="deleteBusy"
+            @update:open="(open) => { if (!open) expenseToDelete = null; }"
+            @confirm="confirmDeleteExpense"
         />
     </AppLayout>
 </template>

@@ -3,11 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\AiLimitReached;
+use App\Http\Requests\ChatMessageRequest;
 use App\Services\ExpenseChat;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Validation\Rule;
 use Throwable;
 
 class ChatController extends Controller
@@ -29,20 +28,13 @@ class ChatController extends Controller
         return 'chat:'.$userId;
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(ChatMessageRequest $request): JsonResponse
     {
-        $data = $request->validate([
-            'message' => ['required', 'string', 'max:500'],
-            'model' => ['nullable', 'string', Rule::in(array_keys(ExpenseChat::providers()))],
-            'history' => ['array', 'max:12'],
-            'history.*.role' => ['required', Rule::in(['user', 'assistant'])],
-            'history.*.content' => ['required', 'string', 'max:2000'],
-        ]);
-
         if (ExpenseChat::providers() === []) {
             return response()->json(['message' => 'The chatbot is not set up yet.'], 503);
         }
 
+        $data = $request->validated();
         $userId = $request->user()->id;
         $key = self::limitKey($userId);
         $respond = fn (array $body, int $status = 200) => response()->json($body + ['quota' => self::quota($userId)], $status);
